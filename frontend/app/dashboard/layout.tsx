@@ -2,7 +2,8 @@
 
 import { ReactNode, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logout } from "@/lib/api";
 
 type IconName =
   | "dashboard"
@@ -114,6 +115,7 @@ const subNavClass = (active: boolean) =>
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [repertoriumOpen, setRepertoriumOpen] = useState(false);
 
@@ -122,6 +124,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const repertoriumActive = repertoriumNav.some((n) => isActive(n.href));
   const closeSidebar = () => setSidebarOpen(false);
+  const handleLogout = async () => {
+    await logout();
+    router.replace("/");
+    router.refresh();
+  };
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
@@ -234,13 +241,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 <p className="truncate text-xs text-slate-500">Jabatan</p>
               </div>
             </div>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={handleLogout}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
               <Icon name="logout" className="h-4 w-4" strokeWidth={2.5} />
               Keluar
-            </Link>
+            </button>
           </div>
         </div>
       </aside>
