@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ApiError, login } from "@/lib/api";
 
 const inputClass =
   "peer block w-full rounded-xl border border-slate-300 bg-white px-4 pb-2 pt-6 text-[15px] text-slate-900 " +
@@ -14,6 +16,7 @@ const labelClass =
   "peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-xs";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -31,18 +34,20 @@ export default function LoginPage() {
       setError("Username wajib diisi.");
       return;
     }
-    if (password.length < 6) {
-      setError("Kata sandi minimal 6 karakter.");
+    if (!password) {
+      setError("Kata sandi wajib diisi.");
       return;
     }
 
     setIsLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await login(username.trim(), password, rememberMe);
       setSuccess("Berhasil masuk.");
+      router.replace("/dashboard");
+      router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Terjadi kesalahan. Coba lagi."
+        err instanceof ApiError ? err.message : "Terjadi kesalahan. Coba lagi."
       );
     } finally {
       setIsLoading(false);
