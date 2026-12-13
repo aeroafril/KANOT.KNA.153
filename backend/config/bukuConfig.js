@@ -375,4 +375,27 @@ const KLAPPER = {
     }
 };
 
+// Data identitas penghadap/pihak utama, ditambahkan ke semua buku reportorium dan registrasi.
+const KOLOM_IDENTITAS = {
+    tempat_lahir: {tipe: 'teks', maks: 100},
+    tanggal_lahir: {tipe: 'tanggal'},
+    pekerjaan: {tipe: 'teks', maks: 100}
+};
+
+const LAPORAN_IDENTITAS = [
+    {kunci: 'tempat_lahir', judul: 'Tempat Lahir', lebar: 12, tipe: 'teks'},
+    {kunci: 'tanggal_lahir', judul: 'Tanggal Lahir', lebar: 11, tipe: 'tanggal'},
+    {kunci: 'pekerjaan', judul: 'Pekerjaan', lebar: 12, tipe: 'teks'}
+];
+
+for (const cfg of [...Object.values(REPORTORIUM), ...Object.values(REGISTRASI)]) {
+    cfg.kolom = {...cfg.kolom, ...KOLOM_IDENTITAS};
+    const posisi = Math.max(
+        cfg.laporan.findIndex((k) => k.kunci === cfg.judul),
+        cfg.laporan.findIndex((k) => k.kunci === cfg.ringkas)
+    );
+    const sisip = posisi >= 0 ? posisi + 1 : cfg.laporan.length;
+    cfg.laporan = [...cfg.laporan.slice(0, sisip), ...LAPORAN_IDENTITAS, ...cfg.laporan.slice(sisip)];
+}
+
 module.exports = {REPORTORIUM, REGISTRASI, KLAPPER };

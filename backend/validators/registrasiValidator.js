@@ -2,6 +2,7 @@ const { z } = require('zod');
 const U = require('./umum');
 const AppError = require('../utils/AppError');
 const { REGISTRASI } = require('../config/bukuConfig');
+const { periode } = require('./reportoriumValidator');
 
 const SKEMA = Object.fromEntries(
   Object.entries(REGISTRASI).map(([jenis, cfg]) => [jenis, U.bangunSkemaBuku(cfg)])
@@ -31,4 +32,4 @@ const daftar = z.object({
 
 const paramJenisId = z.object({ jenis: z.string(), id: U.idAngka('ID') });
 
-module.exports = { cekJenis, validateRegistrasi, daftar, paramJenisId };
+module.exports = { cekJenis, validateRegistrasi, daftar, paramJenisId, nihil: periode };

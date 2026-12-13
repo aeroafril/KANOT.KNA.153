@@ -13,7 +13,7 @@ const ambil = (nama) => {
 const adaIsi = (nilai) => nilai !== undefined && nilai !== '';
 
 const urlDatabase = ambil('DATABASE_URL');
-const kunciDatabase = ['DB-USER', 'DB-HOST', 'DB-NAME', 'DB-PASSWORD'];
+const kunciDatabase = ['DB_USER', 'DB_HOST', 'DB_NAME', 'DB_PASSWORD'];
 const kunciRahasia = ['JWT_SECRET', 'ENCRYPTION_KEY', 'HMAC_KEY'];
 
 const hilangDatabase = adaIsi(urlDatabase) ? [] : kunciDatabase.filter((k) => !adaIsi(ambil(k)));
@@ -30,7 +30,7 @@ if (hilang.length > 0) {
 
 const portDatabase = adaIsi(ambil('DB-PORT')) ? Number(ambil('DB-PORT')) : 5432;
 if (!Number.isInteger(portDatabase) || portDatabase < 1 || portDatabase > 65535) {
-    throw new Error('DB-PORT harus berupa angka port yang valid (contoh: 5432)');
+    throw new Error('DB_PORT harus berupa angka port yang valid (contoh: 5432)');
 }
 
 if (ambil('JWT_SECRET').length < 32) {

@@ -45,12 +45,15 @@ router.get('/', validate({ query: daftar }), ProgresController.daftar);
 router.post('/', validate({ body: buat }), ProgresController.tambah);
 router.get('/:id', validate({ params: paramId }), ProgresController.detail);
 router.patch('/:id', validate({ params: paramId, body: ubah }), ProgresController.ubah);
+router.delete('/:id', requireRole('Notaris'), validate({ params: paramId }), ProgresController.hapus);
 
 router.post(
     '/:id/checklist',
     validate({ params: paramId, body: tambahItem }),
     ProgresController.tambahItem
 );
+
+router.post('/:id/checklist/sinkron', validate({ params: paramId }), ProgresController.sinkron);
 
 router.patch(
     '/:id/checklist/:itemId',

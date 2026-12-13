@@ -52,7 +52,8 @@ class TimController {
             nama,
             peran: 'Staf',
             inisial: inisial || buatInisial(nama),
-            izin: izin || {}
+            // Tanpa pilihan izin: staf baru otomatis boleh mengakses semua buku.
+            izin: izin || Object.fromEntries(DAFTAR_IZIN.map((i) => [i.kunci, true]))
             },
             client
         );

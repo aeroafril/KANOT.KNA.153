@@ -95,6 +95,22 @@ class TemplatePersyaratan{
         return hasil.rowCount;
     }
 
+    // Menambahkan persyaratan templat yang belum ada pada checklist berkas ini.
+    static async sinkronDariTemplate(progresId, jenisLayanan, client = db){
+        const hasil = await client.query(
+            `INSERT INTO checklist_progres (progres_id, nama_syarat)
+            SELECT $1, t.nama_syarat FROM template_persyaratan t
+            WHERE t.aktif AND LOWER(t.jenis_layanan) = LOWER($2)
+              AND NOT EXISTS (
+                SELECT 1 FROM checklist_progres c
+                WHERE c.progres_id = $1 AND LOWER(c.nama_syarat) = LOWER(t.nama_syarat)
+              )
+            ORDER BY t.urutan, t.id_template`,
+            [progresId, jenisLayanan]
+        );
+        return hasil.rowCount;
+    }
+
     static async daftarChecklist(progresId, client = db){
         const hasil = await client.query(
             `SELECT c.id_checklist, c.nama_syarat, c.terpenuhi, c.diperbarui_pada,

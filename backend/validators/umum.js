@@ -107,7 +107,8 @@ const bangunSkemaBuku = (cfg) => {
     if (objek.nihil === true) {
       return;
     }
-    for (const kolom of cfg.wajib) {
+    // Nomor boleh dikosongkan: backend mengisinya otomatis (urut per bulan).
+    for (const kolom of cfg.wajib.filter((k) => k !== cfg.nomor)) {
       if (objek[kolom] === undefined) {
         ctx.addIssue({
           code: 'custom',

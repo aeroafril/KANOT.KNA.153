@@ -4,7 +4,16 @@ const AuditService = require('../services/auditService');
 const AppError = require('../utils/AppError');
 const { ok } = require('../utils/response');
 const { buatToken } = require('../utils/jwt');
-const { cocokPassword } = require('../utils/crypto');
+const { cocokPassword, hashPassword } = require('../utils/crypto');
+const db = require('../config/db');
+
+const buatInisial = (nama) =>
+    nama
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((kata) => kata[0].toUpperCase())
+        .join('');
 
 class AuthController {
     static async login(req, res) {
@@ -66,6 +75,70 @@ class AuthController {
         },
         'Login berhasil'
         );
+    }
+
+    static async ubahProfil(req, res) {
+        const { nama, username, password_lama: passwordLama } = req.body;
+        const lama = req.user;
+        const perubahan = {};
+
+        if (nama !== undefined && nama !== lama.nama) {
+            perubahan.nama = nama;
+            // Inisial ikut diperbarui hanya jika sebelumnya otomatis dari nama.
+            if (!lama.inisial || lama.inisial === buatInisial(lama.nama)) {
+                perubahan.inisial = buatInisial(nama);
+            }
+        }
+
+        if (username !== undefined && username !== lama.username) {
+            const hash = await Profil.ambilHashPassword(lama.id_profil);
+            if (!passwordLama || !(await cocokPassword(passwordLama, hash))) {
+                throw new AppError('Kata sandi saat ini salah', 403);
+            }
+            const dipakai = await Profil.cariByUsername(username);
+            if (dipakai && dipakai.id_profil !== lama.id_profil) {
+                throw new AppError('Username sudah dipakai akun lain', 409);
+            }
+            perubahan.username = username;
+        }
+
+        if (Object.keys(perubahan).length === 0) {
+            return ok(res, lama, 'Tidak ada perubahan');
+        }
+
+        const baru = await db.transaction(async (client) => {
+            const hasil = await Profil.ubahProfil(lama.id_profil, perubahan, client);
+            await AuditService.catat({
+                ...AuditService.dariRequest(req),
+                aksi: 'UBAH_PROFIL',
+                tabel: 'profil',
+                idRecord: lama.id_profil,
+                dataLama: { nama: lama.nama, username: lama.username },
+                dataBaru: { nama: hasil.nama, username: hasil.username }
+            }, client);
+            return hasil;
+        });
+        ok(res, baru, 'Profil berhasil diperbarui');
+    }
+
+    static async ubahPassword(req, res) {
+        const { password_lama: passwordLama, password_baru: passwordBaru } = req.body;
+        const hash = await Profil.ambilHashPassword(req.user.id_profil);
+        if (!(await cocokPassword(passwordLama, hash))) {
+            throw new AppError('Kata sandi saat ini salah', 403);
+        }
+
+        const passwordHash = await hashPassword(passwordBaru);
+        await db.transaction(async (client) => {
+            await Profil.ubahPassword(req.user.id_profil, passwordHash, client);
+            await AuditService.catat({
+                ...AuditService.dariRequest(req),
+                aksi: 'UBAH_PASSWORD',
+                tabel: 'profil',
+                idRecord: req.user.id_profil
+            }, client);
+        });
+        ok(res, null, 'Kata sandi berhasil diubah. Silakan masuk kembali');
     }
 
     static async me(req, res) {
