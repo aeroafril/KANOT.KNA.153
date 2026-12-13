@@ -27,7 +27,9 @@ const daftar = z.object({
     jenis_surat: z.enum(JENIS_SURAT, pesanJenis).optional(),
     q: z.string().trim().max(150).optional(),
     dari: U.tanggal('dari').optional(),
-    sampai: U.tanggal('sampai').optional()
+    sampai: U.tanggal('sampai').optional(),
+    bulan: z.coerce.number().int().min(1).max(12).optional(),
+    tahun: z.coerce.number().int().min(2000).max(2100).optional()
 });
 
 module.exports = { JENIS_SURAT, buat, ubah, daftar, paramId: U.paramId };

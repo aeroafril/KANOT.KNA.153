@@ -12,14 +12,14 @@ const samarkanKunjungan = (baris) => ({
 class DashboardController {
     static async ringkasan(req, res){
         if(req.user.peran === 'Notaris'){
-            return ok(res, await DashboardController.untukNotaris());
+            return ok(res, await DashboardController.untukNotaris(req.query));
         }
         ok(res, await DashboardController.untukStaf(req.user));
     }
 
-    static async untukNotaris(){
+    static async untukNotaris({ bulan, tahun } = {}){
         const [klien, perBulan, terbaru, berkas, terdekat, tim] = await Promise.all([
-            BukuTamu.ringkasan(),
+            BukuTamu.ringkasan({ bulan, tahun }),
             BukuTamu.perBulan(),
             BukuTamu.terbaru(10),
             Progres.statistik(),

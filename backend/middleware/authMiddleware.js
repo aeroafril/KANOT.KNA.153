@@ -17,7 +17,7 @@ const verifyToken = async (req, res, next) => {
   }
 
   const payload = verifikasiToken(token);
-  const akun = await Profil.cariById(Number(payload.sub));
+  const akun = await Profil.cariUntukSesi(Number(payload.sub));
 
   if (!akun) {
     throw new AppError('Akun tidak ditemukan', 401);
@@ -25,6 +25,15 @@ const verifyToken = async (req, res, next) => {
   if (akun.status !== 'aktif') {
     throw new AppError('Akun Anda dinonaktifkan', 403);
   }
+
+  // Token yang diterbitkan sebelum kata sandi diubah/direset tidak berlaku lagi.
+  if (akun.password_diubah_pada) {
+    const diubah = Math.floor(new Date(akun.password_diubah_pada).getTime() / 1000);
+    if (payload.iat < diubah) {
+      throw new AppError('Sesi berakhir karena kata sandi diubah. Silakan masuk kembali', 401);
+    }
+  }
+  delete akun.password_diubah_pada;
 
   const terakhir = akun.terakhir_aktif ? new Date(akun.terakhir_aktif).getTime() : 0;
   if (Date.now() - terakhir > JEDA_CATAT_AKTIF_MS) {

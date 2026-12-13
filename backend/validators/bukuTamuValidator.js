@@ -10,6 +10,9 @@ const skemaTelepon = z.string('Nomor telepon harus berupa teks').trim().regex(/^
 const buat = z.object({
     nik: U.opsional(skemaNik),
     nama: U.teksWajib('Nama', 150),
+    tempat_lahir: U.opsional(U.teks('Tempat lahir', 100)),
+    tanggal_lahir: U.opsional(U.tanggal('Tanggal lahir')),
+    pekerjaan: U.opsional(U.teks('Pekerjaan', 100)),
     telepon: U.opsional(skemaTelepon),
     alamat: U.opsional(U.teks('Alamat', 255)),
     tujuan: U.teksWajib('Tujuan', 150),
@@ -23,6 +26,9 @@ const ubah = U.minimalSatu(
     z.object({
         nik: U.bisaKosong(skemaNik),
         nama: U.teksWajib('Nama', 150).optional(),
+        tempat_lahir: U.bisaKosong(U.teks('Tempat lahir', 100)),
+        tanggal_lahir: U.bisaKosong(U.tanggal('Tanggal lahir')),
+        pekerjaan: U.bisaKosong(U.teks('Pekerjaan', 100)),
         telepon: U.bisaKosong(skemaTelepon),
         alamat: U.bisaKosong(U.teks('Alamat', 255)),
         tujuan: U.teksWajib('Tujuan', 150).optional(),
@@ -50,7 +56,9 @@ const daftar = z.object({
     status: z.enum(STATUS_TAMU, `Status harus salah satu dari: ${STATUS_TAMU.join(', ')}`).optional(),
     kategori: z.string().trim().max(150).optional(),
     dari: U.tanggal('dari').optional(),
-    sampai: U.tanggal('sampai').optional()
+    sampai: U.tanggal('sampai').optional(),
+    bulan: z.coerce.number().int().min(1).max(12).optional(),
+    tahun: z.coerce.number().int().min(2000).max(2100).optional()
 });
 
 module.exports = { STATUS_TAMU, buat, ubah, jamKeluar, cari, daftar, paramId: U.paramId };

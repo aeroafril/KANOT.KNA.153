@@ -55,6 +55,23 @@ const ubahStatus = z.object({
 
 const resetPassword = z.object({ password_baru: skemaPassword });
 
+const skemaNama = z.string('Nama wajib diisi').trim().min(1, 'Nama wajib diisi').max(150, 'Nama maksimal 150 karakter');
+
+const ubahProfil = z
+  .object({
+    nama: skemaNama.optional(),
+    username: skemaUsername.optional(),
+    password_lama: z.string().max(128).optional()
+  })
+  .refine((o) => o.nama !== undefined || o.username !== undefined, 'Isi nama atau username yang ingin diubah');
+
+const ubahPasswordSendiri = z
+  .object({
+    password_lama: z.string('Kata sandi saat ini wajib diisi').min(1, 'Kata sandi saat ini wajib diisi').max(128),
+    password_baru: skemaPassword
+  })
+  .refine((o) => o.password_lama !== o.password_baru, 'Kata sandi baru harus berbeda dari kata sandi saat ini');
+
 const paramId = z.object({
   id: z.coerce
     .number('ID tidak valid')
@@ -82,6 +99,8 @@ module.exports = {
   ubahIzin,
   ubahStatus,
   resetPassword,
+  ubahProfil,
+  ubahPasswordSendiri,
   paramId,
   queryAudit
 };

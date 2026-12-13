@@ -33,6 +33,51 @@ class Registrasi {
     return { baris: data.rows, total: total.rows[0].total };
   }
 
+  static async hitungData(cfg, bulan, tahun, client = db) {
+    const hasil = await client.query(
+      `SELECT COUNT(*)::int AS jumlah FROM ${cfg.tabel}
+       WHERE NOT nihil AND dihapus_pada IS NULL
+         AND EXTRACT(MONTH FROM ${cfg.tanggal}) = $1 AND EXTRACT(YEAR FROM ${cfg.tanggal}) = $2`,
+      [bulan, tahun]
+    );
+    return hasil.rows[0].jumlah;
+  }
+
+  static async cariNihil(cfg, bulan, tahun, client = db) {
+    const hasil = await client.query(
+      `SELECT * FROM ${cfg.tabel}
+       WHERE nihil AND dihapus_pada IS NULL
+         AND EXTRACT(MONTH FROM ${cfg.tanggal}) = $1 AND EXTRACT(YEAR FROM ${cfg.tanggal}) = $2`,
+      [bulan, tahun]
+    );
+    return hasil.rows[0] || null;
+  }
+
+  // Nomor urut berikutnya dalam satu bulan. Kembali ke 1 setiap berganti bulan.
+  static async nomorBerikut(cfg, bulan, tahun, client = db) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${cfg.tabel}:${tahun}-${bulan}`]);
+    const hasil = await client.query(
+      `SELECT COALESCE(MAX(CASE WHEN ${cfg.nomor} ~ '^[0-9]{1,9}$' THEN ${cfg.nomor}::bigint END), 0) + 1 AS nomor
+       FROM ${cfg.tabel}
+       WHERE NOT nihil AND dihapus_pada IS NULL
+         AND EXTRACT(MONTH FROM ${cfg.tanggal}) = $1 AND EXTRACT(YEAR FROM ${cfg.tanggal}) = $2`,
+      [bulan, tahun]
+    );
+    return Number(hasil.rows[0].nomor);
+  }
+
+  static async nomorTerpakai(cfg, nomor, bulan, tahun, kecualiId = null, client = db) {
+    const hasil = await client.query(
+      `SELECT 1 FROM ${cfg.tabel}
+       WHERE NOT nihil AND dihapus_pada IS NULL AND ${cfg.nomor} = $1
+         AND EXTRACT(MONTH FROM ${cfg.tanggal}) = $2 AND EXTRACT(YEAR FROM ${cfg.tanggal}) = $3
+         AND ($4::int IS NULL OR ${cfg.pk} <> $4)
+       LIMIT 1`,
+      [nomor, bulan, tahun, kecualiId]
+    );
+    return hasil.rowCount > 0;
+  }
+
   static async cariById(cfg, id, client = db) {
     const hasil = await client.query(
       `SELECT * FROM ${cfg.tabel} WHERE ${cfg.pk} = $1 AND dihapus_pada IS NULL`,

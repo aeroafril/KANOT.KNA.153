@@ -239,6 +239,48 @@ class ProgresController {
         ok(res, hasil, 'Checklist diperbarui');
     }
 
+    static async hapus(req, res){
+        const lama = await ambilProgres(req.params.id);
+
+        await db.transaction(async (client) => {
+            // Simpan salinan berkas beserta checklist-nya di riwayat aktivitas sebelum dihapus.
+            const checklist = await TemplatePersyaratan.daftarChecklist(lama.progres_id, client);
+            await Progres.hapus(lama.progres_id, client);
+            await AuditService.catat({
+                ...AuditService.dariRequest(req),
+                aksi: 'HAPUS',
+                tabel: 'progres_pekerjaan',
+                idRecord: lama.progres_id,
+                dataLama: {...lama, checklist}
+            }, client);
+        });
+        ok(res, null, 'Berkas dihapus');
+    }
+
+    static async sinkron(req, res){
+        const progres = await ambilProgres(req.params.id);
+
+        const hasil = await db.transaction(async (client) => {
+            const jumlah = await TemplatePersyaratan.sinkronDariTemplate(progres.progres_id, progres.jenis_layanan, client);
+            if (jumlah > 0) {
+                await hitungUlangPersen(progres.progres_id, client);
+                await AuditService.catat({
+                    ...AuditService.dariRequest(req),
+                    aksi: 'SINKRON_CHECKLIST',
+                    tabel: 'checklist_progres',
+                    idRecord: progres.progres_id,
+                    dataBaru: { jenis_layanan: progres.jenis_layanan, ditambahkan: jumlah }
+                }, client);
+            }
+            const detail = await detailLengkap(progres.progres_id, client);
+            detail.ditambahkan = jumlah;
+            return detail;
+        });
+        ok(res, hasil, hasil.ditambahkan > 0
+            ? `${hasil.ditambahkan} persyaratan dari templat ditambahkan`
+            : 'Checklist sudah sesuai dengan templat');
+    }
+
     static async hapusItem(req, res){
         const progres = await ambilProgres(req.params.id);
         const item = await TemplatePersyaratan.cariItem(progres.progres_id, req.params.itemId);

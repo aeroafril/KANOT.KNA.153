@@ -22,6 +22,31 @@ class Profil {
     return hasil.rows[0] || null;
   }
 
+  // Dipakai verifyToken: sekaligus memuat waktu terakhir kata sandi diubah.
+  static async cariUntukSesi(id, client = db) {
+    const hasil = await client.query(
+      `SELECT ${KOLOM_PUBLIK}, ${ONLINE}, password_diubah_pada FROM profil WHERE id_profil = $1`,
+      [id]
+    );
+    return hasil.rows[0] || null;
+  }
+
+  static async ambilHashPassword(id, client = db) {
+    const hasil = await client.query('SELECT password FROM profil WHERE id_profil = $1', [id]);
+    return hasil.rows[0] ? hasil.rows[0].password : null;
+  }
+
+  static async ubahProfil(id, { nama, username, inisial }, client = db) {
+    const hasil = await client.query(
+      `UPDATE profil
+       SET nama = COALESCE($1, nama), username = COALESCE($2, username), inisial = COALESCE($3, inisial)
+       WHERE id_profil = $4
+       RETURNING ${KOLOM_PUBLIK}`,
+      [nama ?? null, username ?? null, inisial ?? null, id]
+    );
+    return hasil.rows[0] || null;
+  }
+
   static async cariUntukLogin(username, client = db) {
     const hasil = await client.query(
       `SELECT id_profil, username, password, nama, peran, inisial, status, izin
@@ -78,7 +103,7 @@ class Profil {
 
   static async ubahPassword(id, passwordHash, client = db) {
     const hasil = await client.query(
-      'UPDATE profil SET password = $1 WHERE id_profil = $2',
+      'UPDATE profil SET password = $1, password_diubah_pada = NOW() WHERE id_profil = $2',
       [passwordHash, id]
     );
     return hasil.rowCount > 0;

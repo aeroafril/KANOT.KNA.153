@@ -6,7 +6,7 @@ const {ok, created, paginated, metaHalaman} = require('../utils/response');
 const {enkripsi, dekripsi, dekripsiKolom, hashNik, maskNik} = require('../utils/crypto');
 
 const KOLOM_SENSITIF = ['nik', 'telepon', 'alamat'];
-const KOLOM_BIASA = ['nama', 'tujuan', 'kategori', 'status', 'tanggal', 'jam_masuk', 'jam_keluar', 'catatan'];
+const KOLOM_BIASA = ['nama', 'tempat_lahir', 'tanggal_lahir', 'pekerjaan', 'tujuan', 'kategori', 'status', 'tanggal', 'jam_masuk', 'jam_keluar', 'catatan'];
 
 const tampilLengkap = (baris) => dekripsiKolom(baris, KOLOM_SENSITIF);
 
@@ -47,8 +47,8 @@ class BukuTamuController{
     }
 
     static async daftar(req, res){
-        const {page, limit, q, status, kategori, dari, sampai} = req.query;
-        const {baris, total} = await BukuTamu.daftar({q, status, kategori, dari, sampai, limit, offset: (page - 1) * limit});
+        const {page, limit, q, status, kategori, dari, sampai, bulan, tahun} = req.query;
+        const {baris, total} = await BukuTamu.daftar({q, status, kategori, dari, sampai, bulan, tahun, limit, offset: (page - 1) * limit});
 
         paginated(res, baris.map(tampilRingkas), metaHalaman(page, limit, total));
     }
@@ -81,7 +81,10 @@ class BukuTamuController{
             kategori: b.kategori ?? null,
             tanggal: b.tanggal ?? null,
             jamMasuk: b.jam_masuk ?? null,
-            catatan: b.catatan ?? null
+            catatan: b.catatan ?? null,
+            tempatLahir: b.tempat_lahir ?? null,
+            tanggalLahir: b.tanggal_lahir ?? null,
+            pekerjaan: b.pekerjaan ?? null
         }, client);
         await AuditService.catat(
             {

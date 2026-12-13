@@ -22,9 +22,9 @@ const pastikanKunjungan = async (idBukuTamu) => {
     }
 };
 
-const terjemahkanDuplikat = (err, nomor, tahun) => {
+const terjemahkanDuplikat = (err, nomor, bulan, tahun) => {
     if (err.code === '23505') {
-        return new AppError(`Nomor ${nomor} sudah dipakai pada tahun ${tahun}`, 409);
+        return new AppError(`Nomor ${nomor} sudah dipakai pada ${RekapService.namaPeriode(bulan, tahun)}`, 409);
     }
     return err;
 };
@@ -105,7 +105,11 @@ class ReportoriumController {
                 }, client);
             }
 
-            const baris = await BukuReportorium.buat(cfg, { ...b, bulan, tahun, nihil: false }, client);
+            const data = { ...b };
+            if (data[cfg.nomor] === undefined) {
+                data[cfg.nomor] = String(await BukuReportorium.nomorBerikut(cfg, bulan, tahun, client));
+            }
+            const baris = await BukuReportorium.buat(cfg, { ...data, bulan, tahun, nihil: false }, client);
             await KlapperService.simpan(cfg, baris, client);
             await AuditService.catat({
                 ...AuditService.dariRequest(req),
@@ -117,7 +121,7 @@ class ReportoriumController {
             return { baris, nihilDibatalkan: Boolean(nihilLama) };
         });
         } catch (err) {
-        throw terjemahkanDuplikat(err, b[cfg.nomor], tahun);
+        throw terjemahkanDuplikat(err, b[cfg.nomor], bulan, tahun);
         }
 
         created(res, { ...hasil.baris, nihil_dibatalkan: hasil.nihilDibatalkan }, 'Data berhasil dicatat');
@@ -215,7 +219,7 @@ class ReportoriumController {
                 return baru;
             });
         }catch(err){
-            throw terjemahkanDuplikat(err, nomorBaru, periodeBaru.tahun);
+            throw terjemahkanDuplikat(err, nomorBaru, periodeBaru.bulan, periodeBaru.tahun);
         }
         ok(res, hasil, 'Data buku diperbarui');
     }

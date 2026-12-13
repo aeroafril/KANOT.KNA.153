@@ -74,6 +74,18 @@ class BukuReportorium {
         return hasil.rows[0] || null;
     }
 
+    // Nomor urut berikutnya dalam satu bulan. Kembali ke 1 setiap berganti bulan.
+    static async nomorBerikut(cfg, bulan, tahun, client = db) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${cfg.tabel}:${tahun}-${bulan}`]);
+        const hasil = await client.query(
+            `SELECT COALESCE(MAX(CASE WHEN ${cfg.nomor} ~ '^[0-9]{1,9}$' THEN ${cfg.nomor}::bigint END), 0) + 1 AS nomor
+            FROM ${cfg.tabel}
+            WHERE NOT nihil AND dihapus_pada IS NULL AND bulan = $1 AND tahun = $2`,
+            [bulan, tahun]
+        );
+        return Number(hasil.rows[0].nomor);
+    }
+
     static async hapus(cfg, id, client = db) {
         const hasil = await client.query(
             `UPDATE ${cfg.tabel} SET dihapus_pada = NOW()
