@@ -1,12 +1,16 @@
 import "server-only";
+import { COOKIE_NAME } from "@/lib/session";
 
-export const COOKIE_NAME = "kanot_token";
+export { COOKIE_NAME };
+
 export const BACKEND_TIMEOUT_MS = 30_000;
 
 export const TOKEN_COOKIE_BASE = {
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
+  secure:
+    process.env.COOKIE_SECURE === "true" ||
+    (process.env.COOKIE_SECURE !== "false" && process.env.NODE_ENV === "production"),
   path: "/",
 };
 
