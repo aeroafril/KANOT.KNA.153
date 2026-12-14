@@ -1,595 +1,1054 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
+import { api, unduh } from "@/lib/api";
+import { buatUrl, useApi } from "@/lib/useApi";
+import { useMe } from "@/lib/useMe";
+import { formatTanggal, formatWaktu, pesanError } from "@/lib/format";
+import {
+  btnDark,
+  btnPrimary,
+  btnSecondary,
+  btnSmall,
+  inputClass,
+  labelClass,
+  selectClass,
+  td,
+  th,
+} from "@/lib/ui";
+import { Card, FormError, NoticeBar, Pagination, type Notice } from "@/components/common";
 
-type JobRow = {
-  kind: "job";
-  id: string;
-  date: string;
-  owner: string;
-  phone: string;
-  category: string;
-  jobType: string;
-  progress: number;
-  worker: string;
-  description: string;
-};
-
-type NihilRow = {
-  kind: "nihil";
-  id: string;
-  dateLabel: string;
-};
-
-type Row = JobRow | NihilRow;
-
-const rows: Row[] = [
-  {
-    kind: "job",
-    id: "J-01",
-    date: "12 November 2026",
-    owner: "Budi Santoso",
-    phone: "0812-3456-7890",
-    category: "CV",
-    jobType: "Pendirian CV Sinar Jaya",
-    progress: 60,
-    worker: "Dimas Anggara",
-    description: "Menunggu NPWP pengurus dari klien",
-  },
-  {
-    kind: "job",
-    id: "J-02",
-    date: "9 November 2026",
-    owner: "PT Maju Bersama",
-    phone: "0813-9876-5432",
-    category: "PT",
-    jobType: "Perubahan anggaran dasar dan pengurus",
-    progress: 85,
-    worker: "Rina Pratama",
-    description: "Tinggal pengesahan di Kemenkumham",
-  },
-  {
-    kind: "job",
-    id: "J-03",
-    date: "5 November 2026",
-    owner: "Yayasan Harapan Bangsa",
-    phone: "0821-1122-3344",
-    category: "Yayasan",
-    jobType: "Perubahan susunan pengurus yayasan",
-    progress: 100,
-    worker: "Siti Aminah",
-    description: "Selesai, akta sudah diserahkan",
-  },
-  {
-    kind: "job",
-    id: "J-04",
-    date: "2 November 2026",
-    owner: "Dewi Lestari",
-    phone: "0856-7788-9900",
-    category: "Wasiat",
-    jobType: "Pembuatan akta wasiat",
-    progress: 25,
-    worker: "Bagas Wicaksono",
-    description: "Pengumpulan data ahli waris",
-  },
-  {
-    kind: "nihil",
-    id: "N-01",
-    dateLabel: "Agustus 2026",
-  },
+const LIMIT_AWAL = 10;
+const STATUS = ["Diproses", "Ditunda", "Selesai", "Dibatalkan"] as const;
+const FILTER_STATUS = [
+  { value: "semua", label: "Semua Status" },
+  { value: "aktif", label: "Aktif (belum selesai)" },
+  { value: "selesai", label: "Selesai" },
+  { value: "Diproses", label: "Diproses" },
+  { value: "Ditunda", label: "Ditunda" },
+  { value: "Dibatalkan", label: "Dibatalkan" },
 ];
 
-const templateCategories = ["PT", "CV", "Yayasan", "Wasiat", "Lainnya", "Pengangkatan Anak"];
-const defaultCategories = ["PT", "CV", "Yayasan", "Wasiat", "Lainnya"];
-
-const templateItemsByCategory: Record<string, string[]> = {
-  PT: [
-    "Fotokopi KTP seluruh pengurus",
-    "Fotokopi NPWP pengurus",
-    "Fotokopi Kartu Keluarga",
-    "Nama dan alternatif nama PT",
-    "Alamat lengkap kedudukan PT",
-    "Susunan modal dan pemegang saham",
-  ],
-  CV: [
-    "Fotokopi KTP seluruh persero",
-    "Fotokopi NPWP persero",
-    "Fotokopi Kartu Keluarga",
-    "Nama dan alamat kedudukan CV",
-    "Surat keterangan domisili usaha",
-  ],
-  Yayasan: [
-    "Fotokopi KTP pendiri dan pengurus",
-    "Fotokopi NPWP pengurus",
-    "Nama dan alamat yayasan",
-    "Maksud, tujuan, dan kegiatan yayasan",
-    "Rincian kekayaan awal yayasan",
-  ],
-  Wasiat: ["Fotokopi KTP pewasiat", "Fotokopi Kartu Keluarga", "Data ahli waris", "Daftar harta yang diwasiatkan"],
-  Lainnya: [],
-  "Pengangkatan Anak": [
-    "Fotokopi KTP calon orang tua angkat",
-    "Fotokopi akta kelahiran anak",
-    "Surat izin dari orang tua kandung",
-    "Surat keterangan sehat jasmani dan rohani",
-  ],
+type Berkas = {
+  progres_id: number;
+  nama_client: string;
+  jenis_layanan: string;
+  tahap_saat_ini: string | null;
+  status: string;
+  persentase_progres: number;
+  tanggal_mulai: string | null;
+  tanggal_target: string | null;
+  tanggal_selesai: string | null;
+  catatan: string | null;
+  pic_nama: string | null;
+  terlambat: boolean;
+  total_syarat: number;
+  syarat_terpenuhi: number;
+  riwayat_masuk: { nama_syarat: string; masuk_pada: string; oleh: string | null }[];
 };
 
-const months = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
-
-const categoryBadge: Record<string, string> = {
-  PT: "bg-blue-50 text-blue-800",
-  CV: "bg-pink-50 text-pink-800",
-  Yayasan: "bg-green-50 text-green-800",
-  Wasiat: "bg-orange-50 text-orange-800",
-  Lainnya: "bg-slate-100 text-slate-600",
+type ItemChecklist = {
+  id_checklist: number;
+  nama_syarat: string;
+  terpenuhi: boolean;
+  diperbarui_pada: string | null;
+  diperbarui_oleh: string | null;
+};
+type DetailBerkas = Berkas & {
+  checklist: ItemChecklist[];
+  ringkasan_checklist: { total: number; terpenuhi: number };
+};
+type Templat = {
+  id_template: number;
+  jenis_layanan: string;
+  nama_syarat: string;
+  urutan: number;
+  aktif: boolean;
 };
 
-const progressColor = (p: number) => (p >= 100 ? "bg-green-500" : p >= 50 ? "bg-blue-500" : "bg-orange-500");
-
-const ICONS = {
-  settings: [
-    "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
-    "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
-  ],
-  phone: [
-    "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z",
-  ],
-  close: ["M18 6L6 18", "M6 6l12 12"],
-  search: ["M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z", "M21 21l-4.35-4.35"],
+const badgeStatus: Record<string, string> = {
+  Diproses: "border-zinc-400 bg-zinc-200 text-zinc-900",
+  Ditunda: "border-zinc-400 bg-white text-zinc-700",
+  Selesai: "border-zinc-900 bg-zinc-900 text-white",
+  Dibatalkan: "border-zinc-300 bg-white text-zinc-500 line-through",
 };
 
-function Icon({ name, className = "h-4 w-4" }: { name: keyof typeof ICONS; className?: string }) {
+function Bar({ persen }: { persen: number }) {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICONS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
+    <div className="flex items-center gap-2">
+      <div className="h-2 w-24 bg-zinc-200">
+        <div className="h-2 bg-zinc-900" style={{ width: `${Math.min(100, Math.max(0, persen))}%` }} />
+      </div>
+      <span className="text-xs font-semibold text-zinc-700">{persen}%</span>
+    </div>
   );
 }
 
-const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15";
+function DetailForm({
+  data,
+  onChanged,
+  onClose,
+  setNotice,
+}: {
+  data: DetailBerkas;
+  onChanged: () => void;
+  onClose: () => void;
+  setNotice: (n: Notice | null) => void;
+}) {
+  const [tahap, setTahap] = useState(data.tahap_saat_ini ?? "");
+  const [status, setStatus] = useState(data.status);
+  const [target, setTarget] = useState(data.tanggal_target ? data.tanggal_target.slice(0, 10) : "");
+  const [catatan, setCatatan] = useState(data.catatan ?? "");
+  const [itemBaru, setItemBaru] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-const smallInputClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15";
+  const handleSimpan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      await api(`progres/${data.progres_id}`, {
+        method: "PATCH",
+        json: { tahap_saat_ini: tahap.trim(), status, tanggal_target: target, catatan: catatan.trim() },
+      });
+      setNotice({ tipe: "ok", teks: "Berkas berhasil diperbarui." });
+      onChanged();
+    } catch (err) {
+      setError(pesanError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
-const selectClass =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15";
+  const jalankan = async (aksi: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await aksi();
+      onChanged();
+    } catch (err) {
+      setError(pesanError(err));
+    }
+  };
 
-const labelClass = "mb-1.5 block text-sm font-semibold text-slate-700";
+  const handleSinkron = async () => {
+    setError("");
+    try {
+      const res = await api(`progres/${data.progres_id}/checklist/sinkron`, { method: "POST" });
+      setNotice({ tipe: "ok", teks: res.message });
+      onChanged();
+    } catch (err) {
+      setError(pesanError(err));
+    }
+  };
 
-const cardClass = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
+  const handleTambahItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemBaru.trim()) return;
+    await jalankan(async () => {
+      await api(`progres/${data.progres_id}/checklist`, {
+        method: "POST",
+        json: { nama_syarat: itemBaru.trim() },
+      });
+      setItemBaru("");
+    });
+  };
 
-const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-md transition";
-
-const th = "border border-slate-300 bg-slate-50 px-2.5 py-3 text-xs font-bold uppercase";
-const td = "border border-slate-200 px-2.5 py-3 align-middle";
-
-export default function ProgresPekerjaan() {
-  const [showForm, setShowForm] = useState(false);
-  const [showTemplateManager, setShowTemplateManager] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("PT");
-
-  const currentItems = templateItemsByCategory[selectedCategory] ?? [];
+  // Berkas yang sudah masuk, terbaru di atas.
+  const masuk = data.checklist
+    .filter((item) => item.terpenuhi)
+    .sort(
+      (a, b) =>
+        new Date(b.diperbarui_pada ?? 0).getTime() - new Date(a.diperbarui_pada ?? 0).getTime()
+    );
 
   return (
     <div className="space-y-6">
+      <FormError pesan={error} />
+
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <div>
+          <p className="text-xs text-zinc-500">Jenis Layanan</p>
+          <p className="font-semibold">{data.jenis_layanan}</p>
+        </div>
+        <div>
+          <p className="text-xs text-zinc-500">PIC</p>
+          <p className="font-semibold">{data.pic_nama ?? "-"}</p>
+        </div>
+        <div>
+          <p className="text-xs text-zinc-500">Mulai</p>
+          <p className="font-semibold">{formatTanggal(data.tanggal_mulai)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-zinc-500">Selesai</p>
+          <p className="font-semibold">{formatTanggal(data.tanggal_selesai)}</p>
+        </div>
+      </div>
+
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Buku Progres Pekerjaan</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-black">
+            Checklist Persyaratan ({data.ringkasan_checklist.terpenuhi}/{data.ringkasan_checklist.total})
+          </h3>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSinkron}
+              className={`${btnSmall} bg-zinc-700 hover:bg-zinc-800`}
+              title="Tambahkan persyaratan dari templat yang belum ada pada checklist ini"
+            >
+              Sinkronkan dengan Templat
+            </button>
+            <Bar persen={data.persentase_progres} />
+          </div>
+        </div>
+        <ul className="divide-y divide-zinc-200 border border-zinc-300">
+          {data.checklist.map((item) => (
+            <li key={item.id_checklist} className="flex items-center justify-between gap-3 px-3 py-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-zinc-900"
+                  checked={item.terpenuhi}
+                  onChange={(e) =>
+                    jalankan(() =>
+                      api(`progres/${data.progres_id}/checklist/${item.id_checklist}`, {
+                        method: "PATCH",
+                        json: { terpenuhi: e.target.checked },
+                      })
+                    )
+                  }
+                />
+                <span>
+                  <span className={item.terpenuhi ? "text-zinc-500 line-through" : ""}>{item.nama_syarat}</span>
+                  <span className="mt-0.5 block text-xs text-zinc-500">
+                    {item.terpenuhi
+                      ? `Masuk ${formatWaktu(item.diperbarui_pada)}${item.diperbarui_oleh ? ` · diterima ${item.diperbarui_oleh}` : ""}`
+                      : "Belum masuk"}
+                  </span>
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm(`Hapus persyaratan "${item.nama_syarat}"?`)) return;
+                  jalankan(() =>
+                    api(`progres/${data.progres_id}/checklist/${item.id_checklist}`, { method: "DELETE" })
+                  );
+                }}
+                className={`${btnSmall} bg-zinc-500 hover:bg-zinc-600`}
+              >
+                Hapus
+              </button>
+            </li>
+          ))}
+          {data.checklist.length === 0 && (
+            <li className="px-3 py-4 text-center text-sm text-zinc-500">Belum ada persyaratan.</li>
+          )}
+        </ul>
+        <form onSubmit={handleTambahItem} className="mt-2 flex gap-2">
+          <input
+            type="text"
+            maxLength={150}
+            placeholder="Tambah persyaratan..."
+            className={inputClass}
+            value={itemBaru}
+            onChange={(e) => setItemBaru(e.target.value)}
+          />
+          <button type="submit" className={btnDark}>
+            Tambah
+          </button>
+        </form>
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-sm font-bold text-black">Riwayat Berkas Masuk</h3>
+        {masuk.length === 0 ? (
+          <p className="border border-zinc-300 px-3 py-4 text-center text-sm text-zinc-500">
+            Belum ada berkas yang masuk.
+          </p>
+        ) : (
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                <th className={th}>Berkas</th>
+                <th className={th}>Tanggal &amp; Jam Masuk</th>
+                <th className={th}>Diterima Oleh</th>
+              </tr>
+            </thead>
+            <tbody>
+              {masuk.map((item) => (
+                <tr key={item.id_checklist}>
+                  <td className={`${td} font-semibold`}>{item.nama_syarat}</td>
+                  <td className={`${td} whitespace-nowrap`}>{formatWaktu(item.diperbarui_pada)}</td>
+                  <td className={td}>{item.diperbarui_oleh ?? "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <form onSubmit={handleSimpan} className="grid grid-cols-1 gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="d_tahap" className={labelClass}>
+            Tahap Saat Ini
+          </label>
+          <input
+            id="d_tahap"
+            type="text"
+            maxLength={100}
+            className={inputClass}
+            value={tahap}
+            disabled={saving}
+            onChange={(e) => setTahap(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="d_status" className={labelClass}>
+            Status
+          </label>
+          <select
+            id="d_status"
+            className={`${inputClass} h-[42px]`}
+            value={status}
+            disabled={saving}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            {STATUS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="d_target" className={labelClass}>
+            Tanggal Target
+          </label>
+          <input
+            id="d_target"
+            type="date"
+            className={inputClass}
+            value={target}
+            disabled={saving}
+            onChange={(e) => setTarget(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="d_catatan" className={labelClass}>
+            Catatan
+          </label>
+          <input
+            id="d_catatan"
+            type="text"
+            maxLength={255}
+            className={inputClass}
+            value={catatan}
+            disabled={saving}
+            onChange={(e) => setCatatan(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 sm:col-span-2">
+          <button type="submit" disabled={saving} className={btnPrimary}>
+            {saving ? "Menyimpan..." : "Simpan Perubahan"}
+          </button>
+          <button type="button" onClick={onClose} className={btnSecondary}>
+            Tutup
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function TemplatPanel({ setNotice }: { setNotice: (n: Notice | null) => void }) {
+  const [tick, setTick] = useState(0);
+  const daftar = useApi<Templat[]>("progres/template", tick);
+  const [jenis, setJenis] = useState("");
+  const [daftarSyarat, setDaftarSyarat] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const handleTambah = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const baris = daftarSyarat
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!jenis.trim() || baris.length === 0) {
+      setError("Jenis layanan dan minimal satu persyaratan wajib diisi.");
+      return;
+    }
+
+    const sudah = (daftar.data ?? []).filter(
+      (t) => t.jenis_layanan.toLowerCase() === jenis.trim().toLowerCase()
+    );
+    const ada = new Set(sudah.map((t) => t.nama_syarat.toLowerCase()));
+    const baru = baris.filter((nama) => !ada.has(nama.toLowerCase()));
+    if (baru.length === 0) {
+      setError("Semua persyaratan tersebut sudah ada pada templat ini.");
+      return;
+    }
+
+    let urut = sudah.reduce((maks, t) => Math.max(maks, t.urutan), 0);
+    let berhasil = 0;
+    setSaving(true);
+    try {
+      for (const nama of baru) {
+        urut += 1;
+        await api("progres/template", {
+          method: "POST",
+          json: { jenis_layanan: jenis.trim(), nama_syarat: nama, urutan: urut },
+        });
+        berhasil += 1;
+      }
+      setDaftarSyarat("");
+      setNotice({
+        tipe: "ok",
+        teks: `${berhasil} persyaratan ditambahkan ke templat ${jenis.trim()}.`,
+      });
+    } catch (err) {
+      setError(`${pesanError(err)} (${berhasil} dari ${baru.length} berhasil ditambahkan)`);
+    } finally {
+      setSaving(false);
+      setTick((t) => t + 1);
+    }
+  };
+
+  const aksi = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      setTick((t) => t + 1);
+    } catch (err) {
+      setNotice({ tipe: "error", teks: pesanError(err) });
+    }
+  };
+
+  const kelompok = new Map<string, Templat[]>();
+  for (const t of daftar.data ?? []) {
+    kelompok.set(t.jenis_layanan, [...(kelompok.get(t.jenis_layanan) ?? []), t]);
+  }
+
+  return (
+    <Card>
+      <h2 className="text-lg font-bold text-black">Templat Persyaratan</h2>
+      <p className="mb-4 mt-1 text-xs text-zinc-500">
+        Persyaratan di sini otomatis menjadi checklist saat berkas baru dengan jenis layanan yang sama dibuat.
+      </p>
+      <FormError pesan={error} />
+      <form onSubmit={handleTambah} className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="sm:col-span-1">
+          <input
+            type="text"
+            list="jenis-layanan-templat"
+            maxLength={100}
+            placeholder="Jenis layanan (pilih / ketik baru)"
+            className={inputClass}
+            value={jenis}
+            onChange={(e) => setJenis(e.target.value)}
+          />
+          <datalist id="jenis-layanan-templat">
+            {Array.from(kelompok.keys()).map((k) => (
+              <option key={k} value={k} />
+            ))}
+          </datalist>
+        </div>
+        <textarea
+          rows={4}
+          placeholder={"Satu persyaratan per baris, contoh:\nKTP\nNPWP\nKartu Keluarga"}
+          className={`${inputClass} sm:col-span-1`}
+          value={daftarSyarat}
+          onChange={(e) => setDaftarSyarat(e.target.value)}
+        />
+        <button type="submit" disabled={saving} className={`${btnPrimary} sm:self-start`}>
+          {saving ? "Menyimpan..." : "Tambah Semua"}
+        </button>
+      </form>
+
+      {daftar.error && <p className="text-sm text-zinc-700">{daftar.error}</p>}
+      {kelompok.size === 0 && !daftar.loading && !daftar.error && (
+        <p className="text-sm text-zinc-500">Belum ada templat persyaratan.</p>
+      )}
+      <div className="space-y-4">
+        {Array.from(kelompok.entries()).map(([layanan, items]) => (
+          <div key={layanan}>
+            <h3 className="mb-1 text-sm font-bold text-black">{layanan}</h3>
+            <ul className="divide-y divide-zinc-200 border border-zinc-300">
+              {items.map((t) => (
+                <li key={t.id_template} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span className={t.aktif ? "" : "text-zinc-400 line-through"}>
+                    {t.urutan}. {t.nama_syarat}
+                  </span>
+                  <span className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        aksi(() =>
+                          api(`progres/template/${t.id_template}`, {
+                            method: "PATCH",
+                            json: { aktif: !t.aktif },
+                          })
+                        )
+                      }
+                      className={`${btnSmall} bg-zinc-700 hover:bg-zinc-800`}
+                    >
+                      {t.aktif ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!window.confirm(`Hapus templat "${t.nama_syarat}"?`)) return;
+                        aksi(() => api(`progres/template/${t.id_template}`, { method: "DELETE" }));
+                      }}
+                      className={`${btnSmall} bg-zinc-500 hover:bg-zinc-600`}
+                    >
+                      Hapus
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export default function ProgresPekerjaan() {
+  const me = useMe();
+  const isNotaris = me?.peran === "Notaris";
+
+  const [tick, setTick] = useState(0);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(LIMIT_AWAL);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("semua");
+  const [hanyaTerlambat, setHanyaTerlambat] = useState(false);
+
+  const [showForm, setShowForm] = useState(false);
+  const [showTemplat, setShowTemplat] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [namaClient, setNamaClient] = useState("");
+  const [jenisLayanan, setJenisLayanan] = useState("");
+  const [jenisManual, setJenisManual] = useState(false);
+  const [tahap, setTahap] = useState("");
+  const [target, setTarget] = useState("");
+  const [catatan, setCatatan] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const daftar = useApi<Berkas[]>(
+    buatUrl("progres", {
+      page,
+      limit,
+      status: filterStatus,
+      q: searchQuery,
+      terlambat: hanyaTerlambat ? "true" : undefined,
+    }),
+    tick
+  );
+  const jenisList = useApi<string[]>("progres/jenis-layanan", tick);
+  const pratinjau = useApi<Templat[]>(
+    showForm && jenisLayanan.trim()
+      ? buatUrl("progres/template", { jenis_layanan: jenisLayanan.trim(), aktif: "true" })
+      : null
+  );
+  const detail = useApi<DetailBerkas>(detailId !== null ? `progres/${detailId}` : null, tick);
+
+  const rows = daftar.data ?? [];
+  const refresh = () => setTick((t) => t + 1);
+
+  const handleDelete = async (b: Berkas) => {
+    const pesan = `Hapus berkas "${b.nama_client}" (${b.jenis_layanan}) beserta seluruh checklistnya? Tindakan ini dicatat pada riwayat aktivitas dan tidak dapat dibatalkan.`;
+    if (!window.confirm(pesan)) return;
+    try {
+      await api(`progres/${b.progres_id}`, { method: "DELETE" });
+      if (detailId === b.progres_id) setDetailId(null);
+      setNotice({ tipe: "ok", teks: "Berkas berhasil dihapus." });
+      refresh();
+    } catch (err) {
+      setNotice({ tipe: "error", teks: pesanError(err) });
+    }
+  };
+
+  const resetForm = () => {
+    setShowForm(false);
+    setNamaClient("");
+    setJenisLayanan("");
+    setJenisManual(false);
+    setTahap("");
+    setTarget("");
+    setCatatan("");
+    setFormError("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    if (!namaClient.trim() || !jenisLayanan.trim()) {
+      setFormError("Nama klien dan jenis layanan wajib diisi.");
+      return;
+    }
+    const body: Record<string, string> = {
+      nama_client: namaClient.trim(),
+      jenis_layanan: jenisLayanan.trim(),
+    };
+    if (tahap.trim()) body.tahap_saat_ini = tahap.trim();
+    if (target) body.tanggal_target = target;
+    if (catatan.trim()) body.catatan = catatan.trim();
+
+    setSaving(true);
+    try {
+      const res = await api<DetailBerkas>("progres", { method: "POST", json: body });
+      setNotice({
+        tipe: "ok",
+        teks: `Berkas didaftarkan dengan ${res.data.checklist?.length ?? 0} persyaratan dari templat.`,
+      });
+      resetForm();
+      setPage(1);
+      refresh();
+    } catch (err) {
+      setFormError(pesanError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownload = async (format: "pdf" | "xlsx") => {
+    // Berkas dikelompokkan menurut tanggal mulai; diunduh untuk seluruh tahun berjalan.
+    const tahun = String(new Date().getFullYear());
+    try {
+      await unduh(buatUrl("laporan/export", { jenis_buku: "progres", tahun, format }), `progres.${format}`);
+      setNotice({ tipe: "ok", teks: `Laporan Progres Pekerjaan tahun ${tahun} diunduh sebagai ${format.toUpperCase()}.` });
+    } catch (err) {
+      setNotice({ tipe: "error", teks: `${pesanError(err)} (tahun ${tahun}).` });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim());
+    setPage(1);
+  };
+
+  const handleReset = () => {
+    setSearchInput("");
+    setSearchQuery("");
+    setFilterStatus("semua");
+    setHanyaTerlambat(false);
+    setPage(1);
+  };
+
+  const filterAktif = searchQuery || filterStatus !== "semua" || hanyaTerlambat;
+
+  return (
+    <div className="space-y-6 text-zinc-900">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-black sm:text-3xl">Buku Progres Pekerjaan</h1>
+        <p className="mt-1 max-w-2xl text-sm text-zinc-500">
           Pantau dan kelola berkas persyaratan, riwayat aktivitas, serta progres penyelesaian berkas klien.
         </p>
       </div>
 
-      {!showForm && !showTemplateManager && (
+      <NoticeBar notice={notice} onClose={() => setNotice(null)} />
+
+      {!showForm && (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setShowForm(true)}
-            className={`${buttonBase} bg-blue-600 shadow-blue-600/20 hover:bg-blue-700`}
+            onClick={() => {
+              setNotice(null);
+              setShowForm(true);
+            }}
+            className={btnPrimary}
           >
-            + Registrasi Progres Baru
+            + Tambah Berkas Baru
           </button>
-          <button
-            type="button"
-            onClick={() => setShowTemplateManager(true)}
-            className={`${buttonBase} bg-sky-600 shadow-sky-600/20 hover:bg-sky-700`}
-          >
-            <Icon name="settings" />
-            Kelola Templat Syarat
-          </button>
-        </div>
-      )}
-
-      {showTemplateManager && (
-        <div className="rounded-2xl border border-slate-300 bg-slate-50 p-5 shadow-sm sm:p-6">
-          <h3 className="mb-4 flex items-center gap-2 border-b border-slate-200 pb-2 text-lg font-bold text-slate-900">
-            <Icon name="settings" className="h-5 w-5" />
-            Pengaturan Templat Persyaratan Dokumen
-          </h3>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_2fr]">
-            <div className="lg:border-r lg:border-slate-200 lg:pr-4">
-              <h4 className="mb-2 text-[15px] font-semibold text-slate-600">Kategori Pekerjaan</h4>
-              <div className="mb-4 space-y-1">
-                {templateCategories.map((cat) => (
-                  <div key={cat} className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`flex-1 rounded-md px-3 py-2 text-left text-[13px] transition ${
-                        cat === selectedCategory
-                          ? "bg-blue-500 font-bold text-white"
-                          : "font-medium text-slate-900 hover:bg-slate-100"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                    {!defaultCategories.includes(cat) && (
-                      <button
-                        type="button"
-                        aria-label={`Hapus kategori ${cat}`}
-                        className="px-2 text-red-500 transition hover:text-red-700"
-                      >
-                        <Icon name="close" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex gap-1">
-                <input type="text" placeholder="Kategori baru..." className={smallInputClass} />
-                <button
-                  type="button"
-                  className="rounded-lg bg-blue-600 px-3 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-700"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="mb-2 text-[15px] font-semibold text-slate-600">
-                Dokumen Persyaratan untuk Kategori: <strong className="text-blue-900">{selectedCategory}</strong>
-              </h4>
-
-              <div className="mb-4 max-h-48 space-y-1 overflow-y-auto rounded-md border border-slate-300 bg-white p-2">
-                {currentItems.length === 0 && (
-                  <span className="text-[13px] italic text-slate-500">Belum ada dokumen persyaratan bawaan.</span>
-                )}
-                {currentItems.map((item, idx) => (
-                  <div
-                    key={item}
-                    className="flex items-center justify-between border-b border-slate-100 px-2 py-1.5 text-[13px] last:border-0"
-                  >
-                    <span>
-                      {idx + 1}. {item}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Hapus ${item}`}
-                      className="text-red-500 transition hover:text-red-700"
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex gap-2">
-                <input type="text" placeholder="Tambah dokumen persyaratan baru..." className={smallInputClass} />
-                <button
-                  type="button"
-                  className="whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-700"
-                >
-                  + Tambah
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 flex gap-2 border-t border-slate-200 pt-4">
-            <button
-              type="button"
-              onClick={() => setShowTemplateManager(false)}
-              className={`${buttonBase} bg-slate-500 shadow-slate-500/20 hover:bg-slate-600`}
-            >
-              Batal
+          {isNotaris && (
+            <button type="button" onClick={() => setShowTemplat((v) => !v)} className={btnSecondary}>
+              {showTemplat ? "Sembunyikan Templat" : "Templat Persyaratan"}
             </button>
-          </div>
+          )}
         </div>
       )}
 
       {showForm && (
-        <div className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm sm:p-6">
-          <h3 className="mb-5 border-b border-slate-200 pb-2 text-lg font-bold text-blue-900">
-            Pendaftaran Progres Pekerjaan Baru
-          </h3>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <label htmlFor="jobDate" className={labelClass}>
-                Tanggal Masuk Berkas
-              </label>
-              <input id="jobDate" type="date" className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="jobOwner" className={labelClass}>
-                Nama Pemilik/Pemohon
-              </label>
-              <input id="jobOwner" type="text" placeholder="Ketik nama klien..." className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="jobType" className={labelClass}>
-                Jenis Pekerjaan
-              </label>
-              <input id="jobType" type="text" placeholder="Misal: Pendirian PT Maju Bersama..." className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="jobCategory" className={labelClass}>
-                Kategori Templat
-              </label>
-              <select id="jobCategory" className={inputClass} defaultValue="PT">
-                <option>PT</option>
-                <option>CV</option>
-                <option>Yayasan</option>
-                <option>Wasiat</option>
-                <option>Lainnya</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="jobWorker" className={labelClass}>
-                Pekerja (Staf)
-              </label>
-              <input id="jobWorker" type="text" placeholder="Nama staf yang mengerjakan..." className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="jobProgress" className={labelClass}>
-                Progres Awal (%)
-              </label>
-              <input id="jobProgress" type="number" min="0" max="100" placeholder="0 - 100" className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="jobPhone" className={labelClass}>
-                No Telepon Klien
-              </label>
-              <input id="jobPhone" type="text" placeholder="Misal: 0812-3456-7890..." className={inputClass} />
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label htmlFor="jobAddress" className={labelClass}>
-                Alamat Lengkap Klien
-              </label>
-              <textarea
-                id="jobAddress"
-                placeholder="Alamat klien..."
-                className={`${inputClass} min-h-[60px] resize-y`}
-              />
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label htmlFor="jobDescription" className={labelClass}>
-                Keterangan Tambahan
-              </label>
-              <input
-                id="jobDescription"
-                type="text"
-                placeholder="Keterangan awal mengenai berkas..."
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-2">
-            <button type="button" className={`${buttonBase} bg-blue-600 shadow-blue-600/20 hover:bg-blue-700`}>
-              Simpan Progres
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className={`${buttonBase} bg-slate-500 shadow-slate-500/20 hover:bg-slate-600`}
-            >
-              Batal
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className={cardClass}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold">Daftar Progres Pekerjaan</h2>
-            <p className="mt-1 text-xs text-slate-500">Total berkas dipantau: {rows.length} baris.</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                placeholder="Cari Pemilik/Pekerjaan/Pekerja..."
-                className="w-56 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15"
-              />
-            </div>
-
-            <select aria-label="Filter bulan" className={selectClass}>
-              <option>Semua Bulan</option>
-              {months.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-
-            <select aria-label="Filter tahun" className={selectClass}>
-              <option>Semua Tahun</option>
-              <option>2026</option>
-              <option>2027</option>
-              <option>2028</option>
-            </select>
-
-            <select aria-label="Filter kategori" className={selectClass}>
-              <option>Semua Kategori</option>
-              <option>PT</option>
-              <option>CV</option>
-              <option>Yayasan</option>
-              <option>Wasiat</option>
-              <option>Lainnya</option>
-            </select>
-
-            <button
-              type="button"
-              className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
-            >
-              PDF
-            </button>
-            <button
-              type="button"
-              className="rounded-lg bg-green-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-green-800"
-            >
-              Excel
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1400px] border-collapse text-left text-sm">
-            <thead>
-              <tr>
-                <th className={`${th} w-16 text-center`}>No</th>
-                <th className={`${th} w-36`}>Tanggal Masuk</th>
-                <th className={`${th} min-w-[220px]`}>Nama Klien (Pemilik/Pemohon)</th>
-                <th className={`${th} min-w-[240px]`}>Jenis Pekerjaan</th>
-                <th className={`${th} w-44`}>Progres Pekerjaan</th>
-                <th className={`${th} min-w-[160px]`}>Pekerja (Staf)</th>
-                <th className={`${th} min-w-[200px]`}>Keterangan</th>
-                <th className={`${th} w-60 text-center`}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, idx) =>
-                row.kind === "nihil" ? (
-                  <tr key={row.id} className="bg-slate-50/60">
-                    <td className={`${td} text-center text-slate-400`}>---</td>
-                    <td className={`${td} whitespace-nowrap font-bold text-red-500`}>{row.dateLabel}</td>
-                    <td className={`${td} font-bold tracking-[0.2em] text-red-500`}>N I H I L</td>
-                    <td className={`${td} text-slate-400`}>Bulan Kosong</td>
-                    <td className={td}>
-                      <div className="h-2 w-full overflow-hidden rounded bg-slate-200">
-                        <div className="h-full w-full bg-red-500" />
-                      </div>
-                    </td>
-                    <td className={`${td} text-slate-400`}>---</td>
-                    <td className={`${td} text-slate-400`}>---</td>
-                    <td className={`${td} text-center`}>
+        <Card>
+          <h2 className="mb-5 text-lg font-bold text-black">Tambah Berkas Baru</h2>
+          <FormError pesan={formError} />
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label htmlFor="p_nama" className={labelClass}>
+                  Nama Klien <span className="text-zinc-500">*</span>
+                </label>
+                <input
+                  id="p_nama"
+                  type="text"
+                  maxLength={150}
+                  className={inputClass}
+                  value={namaClient}
+                  disabled={saving}
+                  onChange={(e) => setNamaClient(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="p_layanan" className={labelClass}>
+                  Jenis Layanan <span className="text-zinc-500">*</span>
+                </label>
+                {(jenisList.data ?? []).length > 0 && !jenisManual ? (
+                  <select
+                    id="p_layanan"
+                    className={`${inputClass} h-[42px]`}
+                    value={jenisLayanan}
+                    disabled={saving}
+                    onChange={(e) => {
+                      if (e.target.value === "__manual") {
+                        setJenisManual(true);
+                        setJenisLayanan("");
+                      } else {
+                        setJenisLayanan(e.target.value);
+                      }
+                    }}
+                  >
+                    <option value="">— Pilih jenis layanan —</option>
+                    {(jenisList.data ?? []).map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
+                    <option value="__manual">Lainnya (ketik manual)...</option>
+                  </select>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      id="p_layanan"
+                      type="text"
+                      maxLength={100}
+                      placeholder="Contoh: Pendirian PT"
+                      className={inputClass}
+                      value={jenisLayanan}
+                      disabled={saving}
+                      onChange={(e) => setJenisLayanan(e.target.value)}
+                    />
+                    {(jenisList.data ?? []).length > 0 && (
                       <button
                         type="button"
-                        className="rounded-md bg-red-500 px-2 py-1 text-xs font-semibold text-white transition hover:bg-red-600"
+                        onClick={() => {
+                          setJenisManual(false);
+                          setJenisLayanan("");
+                        }}
+                        className={btnSecondary}
                       >
-                        Hapus NIHIL
+                        Pilih
                       </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {jenisLayanan.trim() && (
+                <div className="border border-zinc-300 bg-zinc-50 p-3 text-sm sm:col-span-2 lg:col-span-3">
+                  <p className="font-semibold text-black">Persyaratan otomatis dari Templat</p>
+                  {pratinjau.loading && !pratinjau.data ? (
+                    <p className="mt-1 text-xs text-zinc-500">Memuat templat...</p>
+                  ) : (pratinjau.data ?? []).length > 0 ? (
+                    <>
+                      <ol className="mt-1 list-decimal pl-5 text-zinc-700">
+                        {(pratinjau.data ?? []).map((t) => (
+                          <li key={t.id_template}>{t.nama_syarat}</li>
+                        ))}
+                      </ol>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {(pratinjau.data ?? []).length} persyaratan ini otomatis menjadi checklist saat berkas disimpan.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Belum ada templat untuk jenis layanan ini. Atur lewat tombol &quot;Templat Persyaratan&quot;
+                      agar checklist terisi otomatis.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div>
+                <label htmlFor="p_tahap" className={labelClass}>
+                  Tahap Saat Ini
+                </label>
+                <input
+                  id="p_tahap"
+                  type="text"
+                  maxLength={100}
+                  className={inputClass}
+                  value={tahap}
+                  disabled={saving}
+                  onChange={(e) => setTahap(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="p_target" className={labelClass}>
+                  Tanggal Target
+                </label>
+                <input
+                  id="p_target"
+                  type="date"
+                  className={inputClass}
+                  value={target}
+                  disabled={saving}
+                  onChange={(e) => setTarget(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="p_catatan" className={labelClass}>
+                  Catatan
+                </label>
+                <input
+                  id="p_catatan"
+                  type="text"
+                  maxLength={255}
+                  className={inputClass}
+                  value={catatan}
+                  disabled={saving}
+                  onChange={(e) => setCatatan(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2 border-t border-zinc-200 pt-4">
+              <button type="submit" disabled={saving} className={btnPrimary}>
+                {saving ? "Menyimpan..." : "Simpan Berkas"}
+              </button>
+              <button type="button" onClick={resetForm} disabled={saving} className={btnSecondary}>
+                Batal
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {showTemplat && isNotaris && <TemplatPanel setNotice={setNotice} />}
+
+      {detailId !== null && (
+        <Card>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-black">
+                Detail Berkas{detail.data ? `: ${detail.data.nama_client}` : ""}
+              </h2>
+              {detail.loading && !detail.data && <p className="text-xs text-zinc-500">Memuat detail...</p>}
+            </div>
+            <button type="button" onClick={() => setDetailId(null)} className={btnSecondary}>
+              Tutup
+            </button>
+          </div>
+          {detail.error && <p className="text-sm text-zinc-700">{detail.error}</p>}
+          {detail.data && detail.data.progres_id === detailId && (
+            <DetailForm
+              key={detail.data.progres_id}
+              data={detail.data}
+              onChanged={refresh}
+              onClose={() => setDetailId(null)}
+              setNotice={setNotice}
+            />
+          )}
+        </Card>
+      )}
+
+      {!showForm && (
+        <Card>
+          <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-black">Daftar Progres Pekerjaan</h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Total berkas dipantau: {daftar.meta?.total ?? 0} baris.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <form onSubmit={handleSearch} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Cari klien / layanan..."
+                  className={`${inputClass} sm:w-56`}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+                <button type="submit" className={btnDark}>
+                  Cari
+                </button>
+              </form>
+              <select
+                className={selectClass}
+                value={filterStatus}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                {FILTER_STATUS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-zinc-900"
+                  checked={hanyaTerlambat}
+                  onChange={(e) => {
+                    setHanyaTerlambat(e.target.checked);
+                    setPage(1);
+                  }}
+                />
+                Terlambat saja
+              </label>
+              {filterAktif && (
+                <button type="button" onClick={handleReset} className={btnSecondary}>
+                  Reset
+                </button>
+              )}
+              {isNotaris && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload("pdf")}
+                    className={btnDark}
+                    title="Unduh laporan PDF (tahun berjalan)"
+                  >
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload("xlsx")}
+                    className={btnDark}
+                    title="Unduh laporan Excel (tahun berjalan)"
+                  >
+                    Excel
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className={`overflow-x-auto transition-opacity ${daftar.loading ? "opacity-60" : ""}`}>
+            <table className="w-full min-w-[1240px] border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th className={`${th} w-14 text-center`}>No</th>
+                  <th className={th}>Nama Klien</th>
+                  <th className={th}>Jenis Layanan</th>
+                  <th className={th}>Tahap</th>
+                  <th className={th}>PIC</th>
+                  <th className={th}>Target</th>
+                  <th className={th}>Progres</th>
+                  <th className={th}>Riwayat Berkas Masuk</th>
+                  <th className={th}>Status</th>
+                  <th className={`${th} w-36 text-center`}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((b, i) => (
+                  <tr key={b.progres_id} className="hover:bg-zinc-50">
+                    <td className={`${td} text-center font-bold text-zinc-500`}>
+                      {(page - 1) * limit + i + 1}
                     </td>
-                  </tr>
-                ) : (
-                  <tr key={row.id} className="transition hover:bg-slate-50">
-                    <td className={`${td} text-center font-semibold`}>{idx + 1}</td>
-                    <td className={`${td} whitespace-nowrap`}>{row.date}</td>
-                    <td className={td}>
-                      <strong>{row.owner}</strong>
-                      <span className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                        <Icon name="phone" className="h-3 w-3" />
-                        {row.phone}
-                      </span>
-                    </td>
-                    <td className={td}>
-                      <span
-                        className={`mr-2 rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                          categoryBadge[row.category] ?? categoryBadge.Lainnya
-                        }`}
-                      >
-                        {row.category}
-                      </span>
-                      {row.jobType}
-                    </td>
-                    <td className={td}>
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded bg-slate-200">
-                          <div
-                            className={`h-full ${progressColor(row.progress)}`}
-                            style={{ width: `${row.progress}%` }}
-                          />
-                        </div>
-                        <span className="min-w-[32px] text-right text-[13px] font-bold text-slate-700">
-                          {row.progress}%
+                    <td className={`${td} font-semibold`}>{b.nama_client}</td>
+                    <td className={td}>{b.jenis_layanan}</td>
+                    <td className={td}>{b.tahap_saat_ini ?? "-"}</td>
+                    <td className={td}>{b.pic_nama ?? "-"}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {formatTanggal(b.tanggal_target)}
+                      {b.terlambat && (
+                        <span className="ml-2 border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-zinc-900">
+                          TERLAMBAT
                         </span>
-                      </div>
+                      )}
                     </td>
-                    <td className={td}>{row.worker}</td>
-                    <td className={`${td} max-w-[200px] truncate text-[13px] text-slate-600`} title={row.description}>
-                      {row.description}
+                    <td className={td}>
+                      <Bar persen={b.persentase_progres} />
                     </td>
-                    <td className={`${td} text-center`}>
+                    <td className={`${td} min-w-[220px]`}>
+                      <p className="text-xs font-semibold text-black">
+                        {b.syarat_terpenuhi}/{b.total_syarat} berkas masuk
+                      </p>
+                      {(b.riwayat_masuk ?? []).slice(0, 3).map((r, idx) => (
+                        <p key={`${r.nama_syarat}-${idx}`} className="text-xs text-zinc-600">
+                          {r.nama_syarat} · {formatWaktu(r.masuk_pada)}
+                        </p>
+                      ))}
+                      {(b.riwayat_masuk ?? []).length > 3 && (
+                        <p className="text-xs text-zinc-400">+{b.riwayat_masuk.length - 3} lainnya (lihat Detail)</p>
+                      )}
+                      {(b.riwayat_masuk ?? []).length === 0 && (
+                        <p className="text-xs text-zinc-400">Belum ada berkas masuk</p>
+                      )}
+                    </td>
+                    <td className={td}>
+                      <span className={`border px-2 py-1 text-xs font-bold ${badgeStatus[b.status] ?? ""}`}>
+                        {b.status}
+                      </span>
+                    </td>
+                    <td className={td}>
                       <div className="flex justify-center gap-1.5">
                         <button
                           type="button"
-                          className="rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+                          onClick={() => {
+                            setNotice(null);
+                            setDetailId(b.progres_id);
+                          }}
+                          className={`${btnSmall} bg-zinc-800 hover:bg-black`}
                         >
-                          Kelola Berkas
+                          Detail
                         </button>
-                        <button
-                          type="button"
-                          className="rounded-md bg-amber-500 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-md bg-red-500 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-red-600"
-                        >
-                          Hapus
-                        </button>
+                        {isNotaris && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(b)}
+                            className={`${btnSmall} bg-zinc-500 hover:bg-zinc-600`}
+                          >
+                            Hapus
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
-                )
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ))}
+                {!daftar.loading && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={10} className={`${td} py-10 text-center text-zinc-500`}>
+                      {daftar.error ?? "Belum ada berkas yang sesuai."}
+                    </td>
+                  </tr>
+                )}
+                {daftar.loading && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={10} className={`${td} py-10 text-center text-zinc-500`}>
+                      Memuat data...
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <Pagination
+            page={page}
+            totalHalaman={daftar.meta?.total_halaman ?? 1}
+            total={daftar.meta?.total ?? 0}
+            loading={daftar.loading}
+            onPage={setPage}
+            limit={limit}
+            onLimit={(n) => {
+              setLimit(n);
+              setPage(1);
+            }}
+          />
+        </Card>
+      )}
     </div>
   );
 }

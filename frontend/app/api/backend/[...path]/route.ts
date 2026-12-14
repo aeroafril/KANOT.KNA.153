@@ -37,7 +37,7 @@ async function teruskan(request: NextRequest, { params }: Context) {
 
   const [pertama, kedua] = path;
   const diizinkan =
-    RUTE_DIIZINKAN.has(pertama) || (pertama === "auth" && path.length === 2 && kedua === "me");
+    RUTE_DIIZINKAN.has(pertama) || (pertama === "auth" && path.length === 2 && ["me", "profil", "password"].includes(kedua));
   if (!diizinkan) {
     return jsonError(404, "Rute tidak ditemukan");
   }

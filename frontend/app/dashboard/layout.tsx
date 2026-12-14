@@ -1,9 +1,9 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { logout } from "@/lib/api";
+import { api, logout } from "@/lib/api";
 
 type IconName =
   | "dashboard"
@@ -83,14 +83,14 @@ const mainNav: NavItem[] = [
   { label: "Buku Progres Pekerjaan", href: `${BASE}/progrespekerjaan`, icon: "progress" },
   { label: "Buku Daftar Surat", href: `${BASE}/bukudaftarsurat`, icon: "mail" },
 ];
-    
+
 const repertoriumNav = [
   { label: "Daftar Akta", href: `${BASE}/daftarakta` },
   { label: "Daftar Wasiat", href: `${BASE}/daftarwasiat` },
   { label: "Daftar Surat Dibukukan", href: `${BASE}/suratdibukukan` },
   { label: "Daftar Surat Disahkan", href: `${BASE}/suratdisahkan` },
   { label: "Daftar Protes", href: `${BASE}/daftarprotes` },
-  { label: "Klapper Akta", href: `${BASE}/klapperakta` },
+  { label: "Klapper Akta", href: `${BASE}/klapperdaftarakta` },
   { label: "Klapper Surat Disahkan", href: `${BASE}/klappersuratdisahkan` },
   { label: "Copie Collationnee", href: `${BASE}/copiecollationnee` },
 ];
@@ -104,20 +104,50 @@ const bookNav: NavItem[] = [
 ];
 
 const navClass = (active: boolean) =>
-  `flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
-    active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+  `flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm font-medium transition ${
+    active
+      ? "bg-zinc-900 font-semibold text-white"
+      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
   }`;
 
 const subNavClass = (active: boolean) =>
-  `block w-full rounded-lg px-3 py-2 text-left text-sm transition ${
-    active ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+  `block w-full px-3 py-2 text-left text-sm transition ${
+    active
+      ? "bg-zinc-200 font-semibold text-black"
+      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
   }`;
+
+type CurrentUser = { nama: string; peran: string; inisial: string | null };
+
+const inisialDari = (user: CurrentUser) =>
+  user.inisial ||
+  user.nama
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((kata) => kata[0]?.toUpperCase() ?? "")
+    .join("") ||
+  "?";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [repertoriumOpen, setRepertoriumOpen] = useState(false);
+  const [me, setMe] = useState<CurrentUser | null>(null);
+
+  // Memuat akun yang sedang login. Jika sesi sudah tidak sah, api() otomatis
+  // mengarahkan kembali ke halaman login.
+  useEffect(() => {
+    let dibatalkan = false;
+    api<CurrentUser>("auth/me")
+      .then((hasil) => {
+        if (!dibatalkan) setMe(hasil.data);
+      })
+      .catch(() => {});
+    return () => {
+      dibatalkan = true;
+    };
+  }, []);
 
   const isActive = (href: string) =>
     href === BASE ? pathname === BASE : pathname === href || pathname.startsWith(`${href}/`);
@@ -131,13 +161,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-zinc-50 text-zinc-900">
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-sm lg:hidden" onClick={closeSidebar} />
+        <div className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden" onClick={closeSidebar} />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-slate-200 bg-white transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-zinc-300 bg-white transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -145,16 +175,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <div>
             <div className="mb-8 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">
+                <div className="flex h-10 w-10 items-center justify-center bg-zinc-900 text-lg font-bold text-white">
                   K
                 </div>
-                <span className="text-base font-semibold tracking-tight">Kanot.KNA.153</span>
+                <span className="text-base font-semibold tracking-tight text-black">Kanot.KNA.153</span>
               </div>
               <button
                 type="button"
                 onClick={closeSidebar}
                 aria-label="Tutup sidebar"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden"
+                className="p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
               >
                 <Icon name="close" className="h-6 w-6" strokeWidth={2.5} />
               </button>
@@ -185,15 +215,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                   </span>
                   <Icon
                     name="chevron"
-                    className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${
-                      repertoriumOpen || repertoriumActive ? "rotate-90" : ""
-                    }`}
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      repertoriumActive ? "text-zinc-300" : "text-zinc-400"
+                    } ${repertoriumOpen || repertoriumActive ? "rotate-90" : ""}`}
                     strokeWidth={3}
                   />
                 </button>
 
                 {(repertoriumOpen || repertoriumActive) && (
-                  <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200 pl-3">
+                  <div className="ml-5 mt-1 space-y-0.5 border-l border-zinc-300 pl-3">
                     {repertoriumNav.map((item) => (
                       <Link
                         key={item.href}
@@ -215,36 +245,40 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 </Link>
               ))}
 
-              <Link href={`${BASE}/timkolaborasi`} onClick={closeSidebar} className={navClass(isActive(`${BASE}/tim`))}>
+              <Link
+                href={`${BASE}/timkolaborasi`}
+                onClick={closeSidebar}
+                className={navClass(isActive(`${BASE}/timkolaborasi`))}
+              >
                 <Icon name="users" />
                 Tim Kolaborasi
               </Link>
 
               <Link
-                href={`${BASE}/pengaturan`}
+                href={`${BASE}/profil`}
                 onClick={closeSidebar}
-                className={navClass(isActive(`${BASE}/pengaturan`))}
+                className={navClass(isActive(`${BASE}/profil`))}
               >
-                <Icon name="settings" />
-                Pengaturan
+                <Icon name="users" />
+                Profil
               </Link>
             </nav>
           </div>
 
-          <div className="mt-8 border-t border-slate-200 pt-5">
+          <div className="mt-8 border-t border-zinc-200 pt-5">
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                KN
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-zinc-200 text-sm font-bold text-zinc-900">
+                <img src="/user.png" alt="user" className="h-5 w-5 object-cover"/>
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">User</p>
-                <p className="truncate text-xs text-slate-500">Jabatan</p>
+                <p className="truncate text-sm font-semibold text-black">{me?.nama ?? "Memuat..."}</p>
+                <p className="truncate text-xs text-zinc-500">{me?.peran ?? ""}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              className="flex w-full items-center justify-center gap-2 border border-zinc-300 bg-white px-3 py-2.5 text-sm font-semibold text-zinc-800 transition hover:border-zinc-900 hover:bg-zinc-900 hover:text-white"
             >
               <Icon name="logout" className="h-4 w-4" strokeWidth={2.5} />
               Keluar
@@ -254,49 +288,36 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-zinc-300 bg-white/90 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka menu"
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
             >
               <Icon name="menu" className="h-6 w-6" strokeWidth={2.5} />
             </button>
-
-            <div className="relative w-full max-w-md">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                strokeWidth={2.5}
-              />
-              <input
-                type="text"
-                placeholder="Cari sesuatu..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-4 focus:ring-blue-600/15"
-              />
-            </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 md:flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+            <div className="hidden items-center gap-2 rounded-full border border-zinc-300 bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-800 md:flex">
+              <span className="h-2 w-2 rounded-full bg-zinc-900" />
               Live Sync Aktif
             </div>
 
             <button
               type="button"
               aria-label="Notifikasi"
-              className="relative rounded-xl p-2.5 text-slate-600 transition hover:bg-slate-100"
+              className="relative p-2.5 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
             >
               <Icon name="bell" />
-              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-zinc-900 ring-2 ring-white" />
             </button>
 
             <Link
               href={`${BASE}/bukutamu`}
-              className="hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 sm:inline-flex"
+              className="hidden items-center gap-2 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-black sm:inline-flex"
             >
               <Icon name="users" className="h-4 w-4" strokeWidth={2.5} />
               Buku Tamu
