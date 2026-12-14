@@ -17,7 +17,7 @@ const KOLOM_UBAH = new Set([
 ]);
 
 class Surat{
-    static async daftar({jenisSurat, q, dari, sampai, limit, offset}, client = db){
+    static async daftar({jenisSurat, q, dari, sampai, bulan, tahun, limit, offset}, client = db){
         const kondisi = ['s.dihapus_pada IS NULL'];
         const nilai = [];
         const tambah = (sql, isi) => {
@@ -34,6 +34,8 @@ class Surat{
         }
         if(dari) tambah('s.tanggal_surat >= ?::date', dari);
         if(sampai) tambah('s.tanggal_surat <= ?::date', sampai);
+        if(bulan) tambah('EXTRACT(MONTH FROM s.tanggal_surat) = ?', bulan);
+        if(tahun) tambah('EXTRACT(YEAR FROM s.tanggal_surat) = ?', tahun);
 
         const where = `WHERE ${kondisi.join(' AND ')}`;
         const total = await client.query(`SELECT COUNT(*)::int AS total FROM log_surat s ${where}`, nilai);

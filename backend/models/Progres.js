@@ -8,7 +8,18 @@ const SELECT_LENGKAP = `
             p.tahap_saat_ini, p.status, p.persentase_progres, p.tanggal_mulai, p.tanggal_target,
             p.tanggal_selesai, p.catatan, p.dibuat_pada, p.diubah_pada,
             pr.nama AS pic_nama, pr.inisial AS pic_inisial,
-            ${TERLAMBAT} AS terlambat
+            ${TERLAMBAT} AS terlambat,
+            (SELECT COUNT(*)::int FROM checklist_progres c WHERE c.progres_id = p.progres_id) AS total_syarat,
+            (SELECT COUNT(*)::int FROM checklist_progres c WHERE c.progres_id = p.progres_id AND c.terpenuhi) AS syarat_terpenuhi,
+            -- Riwayat berkas yang sudah masuk: nama persyaratan + tanggal/jam + penerima
+            (SELECT COALESCE(json_agg(json_build_object(
+                        'nama_syarat', c.nama_syarat,
+                        'masuk_pada', c.diperbarui_pada,
+                        'oleh', pc.nama
+                    ) ORDER BY c.diperbarui_pada DESC), '[]'::json)
+             FROM checklist_progres c
+             LEFT JOIN profil pc ON pc.id_profil = c.diperbarui_oleh
+             WHERE c.progres_id = p.progres_id AND c.terpenuhi) AS riwayat_masuk
     FROM progres_pekerjaan p
     LEFT JOIN profil pr ON pr.id_profil = p.profil_id`;
 
@@ -89,6 +100,11 @@ class Progres {
 
     static async setPersen(id, persen, client = db){
         await client.query('UPDATE progres_pekerjaan SET persentase_progres = $1 WHERE progres_id = $2', [persen, id]);
+    }
+
+    // Checklist ikut terhapus (ON DELETE CASCADE).
+    static async hapus(id, client = db){
+        await client.query('DELETE FROM progres_pekerjaan WHERE progres_id = $1', [id]);
     }
 
     static async tanggalHariIni(client = db){

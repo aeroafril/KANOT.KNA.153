@@ -94,7 +94,6 @@ export async function unduh(path: string, namaCadangan = "laporan") {
   const tautan = document.createElement("a");
   tautan.href = url;
   tautan.download = nama;
-  // Ditempel ke halaman agar unduhan juga jalan di Firefox/Safari.
   document.body.appendChild(tautan);
   tautan.click();
   tautan.remove();

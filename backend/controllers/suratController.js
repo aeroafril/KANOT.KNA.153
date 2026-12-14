@@ -14,12 +14,14 @@ const ambilSurat = async (id) => {
 
 class SuratController {
     static async daftar(req, res){
-        const {page, limit, jenis_surat, q, dari, sampai} = req.query;
+        const {page, limit, jenis_surat, q, dari, sampai, bulan, tahun} = req.query;
         const {baris, total} = await Surat.daftar({
             jenisSurat: jenis_surat,
             q,
             dari,
             sampai,
+            bulan,
+            tahun,
             limit,
             offset: (page - 1) * limit
         });

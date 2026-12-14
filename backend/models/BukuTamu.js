@@ -4,14 +4,17 @@ const HARI_INI = "(NOW() AT TIME ZONE 'Asia/Jakarta')::date";
 const AWAL_BULAN = `date_trunc('month', ${HARI_INI}::timestamp)::date`;
 const KLIEN_UNIK = "COALESCE(nik_hash, 'id:' || id_buku_tamu::text)";
 
-const KOLOM_LIST = 'id_buku_tamu, id_profil, nik, nama, tanggal, jam_masuk, jam_keluar, tujuan, kategori, status, catatan, dibuat_pada, diubah_pada';
+const KOLOM_LIST = 'id_buku_tamu, id_profil, nik, nama, tempat_lahir, tanggal_lahir, pekerjaan, tanggal, jam_masuk, jam_keluar, tujuan, kategori, status, catatan, dibuat_pada, diubah_pada';
 
-const KOLOM_DETAIL = 'id_buku_tamu, id_profil, nik, nama, telepon, alamat, tujuan, kategori, status, tanggal, jam_masuk, jam_keluar, catatan, dibuat_pada, diubah_pada';
+const KOLOM_DETAIL = 'id_buku_tamu, id_profil, nik, nama, tempat_lahir, tanggal_lahir, pekerjaan, telepon, alamat, tujuan, kategori, status, tanggal, jam_masuk, jam_keluar, catatan, dibuat_pada, diubah_pada';
 
 const KOLOM_UBAH = new Set([
     'nik',
     'nik_hash',
     'nama',
+    'tempat_lahir',
+    'tanggal_lahir',
+    'pekerjaan',
     'telepon',
     'alamat',
     'tujuan',
@@ -27,12 +30,13 @@ class BukuTamu{
     static async buat(data, client = db){
         const hasil = await client.query(
         `INSERT INTO buku_tamu
-            (id_profil, nik, nik_hash, nama, telepon, alamat, tujuan, kategori, tanggal, jam_masuk, catatan)
+            (id_profil, nik, nik_hash, nama, telepon, alamat, tujuan, kategori, tanggal, jam_masuk, catatan,
+             tempat_lahir, tanggal_lahir, pekerjaan)
         VALUES
             ($1, $2, $3, $4, $5, $6, $7, $8,
             COALESCE($9::date, ${HARI_INI}),
             COALESCE($10::time, (NOW() AT TIME ZONE 'Asia/Jakarta')::time(0)),
-            $11)
+            $11, $12, $13::date, $14)
         RETURNING ${KOLOM_DETAIL}`, [
             data.idProfil,
             data.nik,
@@ -44,7 +48,10 @@ class BukuTamu{
             data.kategori,
             data.tanggal,
             data.jamMasuk,
-            data.catatan
+            data.catatan,
+            data.tempatLahir ?? null,
+            data.tanggalLahir ?? null,
+            data.pekerjaan ?? null
         ]
         );
         return hasil.rows[0];
@@ -55,7 +62,7 @@ class BukuTamu{
         return hasil.rows[0] || null;
     }
 
-    static async daftar({ q, status, kategori, dari, sampai, limit, offset }, client = db){
+    static async daftar({ q, status, kategori, dari, sampai, bulan, tahun, limit, offset }, client = db){
         const kondisi = ['dihapus_pada IS NULL'];
         const nilai = [];
         const tambah = (sql, isi) => {
@@ -68,6 +75,8 @@ class BukuTamu{
         if(kategori) tambah('kategori = ?', kategori);
         if(dari) tambah('tanggal >= ?::date', dari);
         if(sampai) tambah('tanggal <= ?::date', sampai);
+        if(bulan) tambah('EXTRACT(MONTH FROM tanggal) = ?', bulan);
+        if(tahun) tambah('EXTRACT(YEAR FROM tanggal) = ?', tahun);
 
         const where = `WHERE ${kondisi.join(' AND ')}`;
         const total = await client.query(`SELECT COUNT(*)::int AS total FROM buku_tamu ${where}`, nilai);
@@ -84,8 +93,8 @@ class BukuTamu{
         const kondisi = nikHash ? 'nik_hash = $1' : "nama ILIKE $1 ESCAPE '\\'";
         const nilai = nikHash || `%${db.escapeLike(nama)}%`;
         const hasil = await client.query(
-        `SELECT nik, nama, telepon, alamat FROM (
-            SELECT DISTINCT ON (${KLIEN_UNIK}) id_buku_tamu, nik, nama, telepon, alamat
+        `SELECT nik, nama, telepon, alamat, tempat_lahir, tanggal_lahir, pekerjaan FROM (
+            SELECT DISTINCT ON (${KLIEN_UNIK}) id_buku_tamu, nik, nama, telepon, alamat, tempat_lahir, tanggal_lahir, pekerjaan
             FROM buku_tamu
             WHERE dihapus_pada IS NULL AND ${kondisi}
             ORDER BY ${KLIEN_UNIK}, id_buku_tamu DESC
@@ -154,16 +163,21 @@ class BukuTamu{
         return hasil.rows;
     }
 
-    static async ringkasan(client = db){
-        const bulanIni = `tanggal >= ${AWAL_BULAN} AND tanggal < (${AWAL_BULAN} + INTERVAL '1 month')`;
+    // Ringkasan klien. Tanpa bulan/tahun = bulan berjalan; dengan bulan & tahun = bulan yang dipilih.
+    static async ringkasan({ bulan, tahun } = {}, client = db){
+        const dipilih = Boolean(bulan && tahun);
+        const awal = dipilih ? 'make_date($1::int, $2::int, 1)' : AWAL_BULAN;
+        const bulanIni = `tanggal >= ${awal} AND tanggal < (${awal} + INTERVAL '1 month')`;
         const hasil = await client.query(
             `SELECT
+                to_char(${awal}, 'YYYY-MM') AS periode,
                 COUNT(DISTINCT ${KLIEN_UNIK})::int AS total_klien,
                 COUNT(*)::int AS total_kunjungan,
                 COUNT(DISTINCT ${KLIEN_UNIK}) FILTER (WHERE ${bulanIni})::int AS klien_bulan_ini,
                 COUNT(*) FILTER (WHERE ${bulanIni})::int AS kunjungan_bulan_ini,
                 COUNT(*) FILTER (WHERE tanggal = ${HARI_INI})::int AS kunjungan_hari_ini
-            FROM buku_tamu WHERE dihapus_pada IS NULL`
+            FROM buku_tamu WHERE dihapus_pada IS NULL`,
+            dipilih ? [tahun, bulan] : []
         );
         return hasil.rows[0];
     }

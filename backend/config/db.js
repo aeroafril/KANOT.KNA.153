@@ -35,6 +35,21 @@ const query = async (text, params) => {
     }
 };
 
+const transaction = async (callback) => {
+    const client = await ambilKlien();
+    try {
+        await client.query('BEGIN');
+        const hasil = await callback(client);
+        await client.query('COMMIT');
+        return hasil;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};
+
 const cekKoneksi = async () => {
     const hasil = await pool.query('SELECT NOW() AS waktu');
     return hasil.rows[0].waktu;

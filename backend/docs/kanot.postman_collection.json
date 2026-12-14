@@ -1,0 +1,2783 @@
+{
+    "info": {
+        "name": "KANOT Backend API",
+        "description": "Koleksi lengkap API KANOT. Cara pakai: (1) isi variabel username dan password di tab Variables, (2) jalankan \"Login\" lebih dulu, (3) jalankan folder berurutan atau seluruh koleksi lewat Runner. Semua request memakai Bearer {{token}} otomatis. Format error: {success:false, message, errors?:[{field,pesan}]}.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+        {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+        }
+        ]
+    },
+    "variable": [
+        {
+        "key": "baseUrl",
+        "value": "http://localhost:5000/api"
+        },
+        {
+        "key": "username",
+        "value": ""
+        },
+        {
+        "key": "password",
+        "value": ""
+        },
+        {
+        "key": "token",
+        "value": ""
+        }
+    ],
+    "item": [
+        {
+        "name": "0. Health",
+        "description": "Cek server dan koneksi database.",
+        "item": [
+            {
+            "name": "Health",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('database terhubung', function () { pm.expect(pm.response.json().data.database).to.eql('terhubung'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/health",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "health"
+                ]
+                },
+                "auth": {
+                "type": "noauth"
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "1. Auth",
+        "description": "Login mengembalikan token JWT. Token otomatis disimpan ke variabel {{token}} dan dipakai semua request lain (Bearer).",
+        "item": [
+            {
+            "name": "Login",
+            "event": [
+                {
+                "listen": "prerequest",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "const r = () => Math.floor(Math.random() * 1e9);",
+                    "const hariIni = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });",
+                    "pm.collectionVariables.set('tanggalHariIni', hariIni);",
+                    "pm.collectionVariables.set('tahunIni', Number(hariIni.slice(0, 4)));",
+                    "pm.collectionVariables.set('bulanIni', Number(hariIni.slice(5, 7)));",
+                    "pm.collectionVariables.set('nomorAcak', String(r()));",
+                    "pm.collectionVariables.set('usernameStaf', 'staf.' + r());",
+                    "pm.collectionVariables.set('passwordStaf', 'PasswordStaf' + r());",
+                    "pm.collectionVariables.set('nikUji', '3573' + String(Math.floor(Math.random() * 1e12)).padStart(12, '0'));",
+                    "pm.collectionVariables.set('bulanNihil', 1 + Math.floor(Math.random() * 12));",
+                    "pm.collectionVariables.set('tahunNihil', 2000 + Math.floor(Math.random() * 19));"
+                    ]
+                }
+                },
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('token', pm.response.json().data.token);",
+                    "pm.test('token diterima', function () { pm.expect(pm.response.json().data.token).to.be.a('string'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/auth/login",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "auth",
+                    "login"
+                ]
+                },
+                "description": "Isi variabel username dan password di tab Variables koleksi. 10 kali gagal berturut-turut dari satu IP diblokir 15 menit (429).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                },
+                "auth": {
+                "type": "noauth"
+                }
+            }
+            },
+            {
+            "name": "Siapa saya (me)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/auth/me",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "auth",
+                    "me"
+                ]
+                },
+                "description": "Data akun dan izin terbaru. Dipanggil frontend saat halaman dimuat."
+            }
+            }
+        ]
+        },
+        {
+        "name": "2. Kelola Tim (Notaris)",
+        "description": "Hanya Notaris. Staf mendapat 403.",
+        "item": [
+            {
+            "name": "Daftar kunci izin",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/tim/daftar-izin",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim",
+                    "daftar-izin"
+                ]
+                },
+                "description": "14 kunci izin beserta label, untuk menampilkan checkbox."
+            }
+            },
+            {
+            "name": "Tambah staf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idStaf', pm.response.json().data.id_profil);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/tim",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim"
+                ]
+                },
+                "description": "peran selalu Staf. Password minimal 8 karakter. username otomatis huruf kecil.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"username\": \"{{usernameStaf}}\",\n  \"password\": \"{{passwordStaf}}\",\n  \"nama\": \"Staf Postman\",\n  \"izin\": {\n    \"akta\": true,\n    \"log_surat\": true\n  }\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar tim",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/tim",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim"
+                ]
+                },
+                "description": "Semua akun dengan flag online (aktif dalam 5 menit terakhir)."
+            }
+            },
+            {
+            "name": "Ubah izin staf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/tim/{{idStaf}}/izin",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim",
+                    "{{idStaf}}",
+                    "izin"
+                ]
+                },
+                "description": "Kirim objek izin LENGKAP. Kunci yang tidak dikirim dianggap tidak berizin.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"izin\": {\n    \"akta\": true,\n    \"wasiat\": true,\n    \"log_surat\": true\n  }\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Nonaktifkan staf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/tim/{{idStaf}}/status",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim",
+                    "{{idStaf}}",
+                    "status"
+                ]
+                },
+                "description": "Berlaku seketika, token lama staf langsung ditolak (403).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"status\": \"nonaktif\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Aktifkan staf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/tim/{{idStaf}}/status",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim",
+                    "{{idStaf}}",
+                    "status"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"status\": \"aktif\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Reset password staf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/tim/{{idStaf}}/password",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "tim",
+                    "{{idStaf}}",
+                    "password"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"password_baru\": \"PasswordBaru12345\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "3. Buku Tamu",
+        "description": "Semua akun yang login. NIK, telepon, alamat tersimpan terenkripsi. Daftar menyamarkan NIK; detail menampilkan lengkap.",
+        "item": [
+            {
+            "name": "Catat kunjungan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idTamu', pm.response.json().data.id_buku_tamu);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu"
+                ]
+                },
+                "description": "tanggal dan jam_masuk otomatis (WIB) bila tidak dikirim. NIK 16 digit (tanda hubung/spasi dibuang).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nik\": \"{{nikUji}}\",\n  \"nama\": \"Klien Postman\",\n  \"telepon\": \"0812-3456-7890\",\n  \"alamat\": \"Jl. Contoh No. 1, Malang\",\n  \"tujuan\": \"Konsultasi\",\n  \"kategori\": \"Perorangan\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Auto-fill by NIK",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('klien ditemukan', function () { pm.expect(pm.response.json().data.length).to.eql(1); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/cari?nik={{nikUji}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "cari"
+                ],
+                "query": [
+                    {
+                    "key": "nik",
+                    "value": "{{nikUji}}"
+                    }
+                ]
+                },
+                "description": "Dipanggil saat NIK 16 digit selesai diketik. NIK belum lengkap mengembalikan daftar kosong."
+            }
+            },
+            {
+            "name": "Cari klien by nama",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/cari?nama=Postman",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "cari"
+                ],
+                "query": [
+                    {
+                    "key": "nama",
+                    "value": "Postman"
+                    }
+                ]
+                },
+                "description": "Minimal 2 huruf. Hasil terbaru per klien, maksimal 5."
+            }
+            },
+            {
+            "name": "Daftar kunjungan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu?limit=5&page=1",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu"
+                ],
+                "query": [
+                    {
+                    "key": "limit",
+                    "value": "5"
+                    },
+                    {
+                    "key": "page",
+                    "value": "1"
+                    }
+                ]
+                },
+                "description": "Filter: q, status, kategori, dari, sampai (YYYY-MM-DD), page, limit (maks 100)."
+            }
+            },
+            {
+            "name": "Detail kunjungan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/{{idTamu}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "{{idTamu}}"
+                ]
+                },
+                "description": "Memuat progres terkait, akta terkait (jika berizin), dan bisa_diubah."
+            }
+            },
+            {
+            "name": "Ubah kunjungan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/{{idTamu}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "{{idTamu}}"
+                ]
+                },
+                "description": "Staf hanya bisa mengubah kunjungan yang ia catat. Kirim \"\" atau null untuk mengosongkan field opsional.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"tujuan\": \"Konsultasi pendirian PT\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat jam keluar",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/{{idTamu}}/jam-keluar",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "{{idTamu}}",
+                    "jam-keluar"
+                ]
+                },
+                "description": "Body kosong = jam sekarang. Atau {\"jam_keluar\":\"17:30\"}.",
+                "body": {
+                "mode": "raw",
+                "raw": "{}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "4. Progres Berkas",
+        "description": "Templat syarat hanya diubah Notaris. Persentase dihitung otomatis dari checklist.",
+        "item": [
+            {
+            "name": "Buat templat syarat (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idTemplat', pm.response.json().data.id_template);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres/template",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "template"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"jenis_layanan\": \"Layanan Postman {{nomorAcak}}\",\n  \"nama_syarat\": \"KTP para pihak\",\n  \"urutan\": 1\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar templat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres/template?jenis_layanan=Layanan Postman {{nomorAcak}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "template"
+                ],
+                "query": [
+                    {
+                    "key": "jenis_layanan",
+                    "value": "Layanan Postman {{nomorAcak}}"
+                    }
+                ]
+                }
+            }
+            },
+            {
+            "name": "Ubah templat (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres/template/{{idTemplat}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "template",
+                    "{{idTemplat}}"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nama_syarat\": \"KTP semua pihak\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar jenis layanan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres/jenis-layanan",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "jenis-layanan"
+                ]
+                },
+                "description": "Untuk dropdown jenis layanan."
+            }
+            },
+            {
+            "name": "Daftarkan berkas",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idProgres', pm.response.json().data.progres_id);",
+                    "pm.collectionVariables.set('idItem', pm.response.json().data.checklist[0].id_checklist);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres"
+                ]
+                },
+                "description": "Checklist dibuat otomatis dari templat (jenis layanan tidak peka huruf besar/kecil). PIC default = pembuat.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"buku_tamu_id\": {{idTamu}},\n  \"jenis_layanan\": \"layanan postman {{nomorAcak}}\",\n  \"tanggal_target\": \"{{tanggalHariIni}}\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Detail berkas",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('checklist ada', function () { pm.expect(pm.response.json().data.checklist.length).to.eql(1); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres/{{idProgres}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "{{idProgres}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Ubah tahap / status",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres/{{idProgres}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "{{idProgres}}"
+                ]
+                },
+                "description": "Status: Diproses, Ditunda, Selesai, Dibatalkan. Selesai = persen 100 dan tanggal_selesai terisi.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"tahap_saat_ini\": \"Menunggu SK Kemenkumham\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Centang syarat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('persen 100', function () { pm.expect(pm.response.json().data.persentase_progres).to.eql(100); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres/{{idProgres}}/checklist/{{idItem}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "{{idProgres}}",
+                    "checklist",
+                    "{{idItem}}"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"terpenuhi\": true\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Tambah syarat khusus",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idItemBaru', pm.response.json().data.checklist.find(function (c) { return c.nama_syarat === 'Surat kuasa'; }).id_checklist);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/progres/{{idProgres}}/checklist",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "{{idProgres}}",
+                    "checklist"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nama_syarat\": \"Surat kuasa\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Hapus syarat khusus",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres/{{idProgres}}/checklist/{{idItemBaru}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "{{idProgres}}",
+                    "checklist",
+                    "{{idItemBaru}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Daftar berkas aktif",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres?status=aktif&limit=10",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres"
+                ],
+                "query": [
+                    {
+                    "key": "status",
+                    "value": "aktif"
+                    },
+                    {
+                    "key": "limit",
+                    "value": "10"
+                    }
+                ]
+                },
+                "description": "Filter: status (aktif/selesai/semua/...), profil_id, q, terlambat (true/false)."
+            }
+            },
+            {
+            "name": "Hapus templat (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/progres/template/{{idTemplat}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "progres",
+                    "template",
+                    "{{idTemplat}}"
+                ]
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "5. Surat Masuk/Keluar",
+        "description": "Butuh izin log_surat (Notaris otomatis). Hapus hanya Notaris.",
+        "item": [
+            {
+            "name": "Catat surat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idSurat', pm.response.json().data.id_log_surat);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/surat",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "surat"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"jenis_surat\": \"masuk\",\n  \"nomor_surat\": \"SM/{{nomorAcak}}\",\n  \"tanggal_surat\": \"{{tanggalHariIni}}\",\n  \"pengirim_penerima\": \"PT Contoh\",\n  \"subjek\": \"Undangan\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar surat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/surat?jenis_surat=masuk",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "surat"
+                ],
+                "query": [
+                    {
+                    "key": "jenis_surat",
+                    "value": "masuk"
+                    }
+                ]
+                },
+                "description": "Filter: jenis_surat, q, dari, sampai."
+            }
+            },
+            {
+            "name": "Detail surat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/surat/{{idSurat}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "surat",
+                    "{{idSurat}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Ubah surat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/surat/{{idSurat}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "surat",
+                    "{{idSurat}}"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"keterangan\": \"Diarsipkan\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Hapus surat (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/surat/{{idSurat}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "surat",
+                    "{{idSurat}}"
+                ]
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "6. Registrasi Badan Hukum",
+        "description": "jenis: pt, cv, yayasan, adopsi, hibah. Izin sesuai nama tabel (regist_pt, regist_cv, yayasan, adopsi_anak, hibah).",
+        "item": [
+            {
+            "name": "Tambah PT",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idPt', pm.response.json().data.id_regist_pt);"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/pt",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "pt"
+                ]
+                },
+                "description": "Kolom uang (modal) dikirim/diterima sebagai teks desimal.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_akta\": \"PT-{{nomorAcak}}\",\n  \"tanggal_akta\": \"{{tanggalHariIni}}\",\n  \"nama_pt\": \"PT Postman Jaya\",\n  \"pendiri\": \"Andi\",\n  \"modal\": \"1500000.50\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar PT",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/pt?q=postman",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "pt"
+                ],
+                "query": [
+                    {
+                    "key": "q",
+                    "value": "postman"
+                    }
+                ]
+                }
+            }
+            },
+            {
+            "name": "Detail PT",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/pt/{{idPt}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "pt",
+                    "{{idPt}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Ubah PT",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/pt/{{idPt}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "pt",
+                    "{{idPt}}"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"modal_disetor\": 500000\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar CV",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/cv",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "cv"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Daftar Yayasan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/yayasan",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "yayasan"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Daftar Adopsi",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/adopsi",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "adopsi"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Daftar Hibah",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/hibah",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "hibah"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Hapus PT (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/registrasi/pt/{{idPt}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "registrasi",
+                    "pt",
+                    "{{idPt}}"
+                ]
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "7. Buku Reportorium",
+        "description": "jenis: akta, wasiat, surat-dibukukan, surat-disahkan, protes, copie-collationne. Izin sesuai nama tabel. Klapper terisi otomatis untuk akta dan surat-disahkan.",
+        "item": [
+            {
+            "name": "Catat akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                    "pm.collectionVariables.set('idAkta', pm.response.json().data.akta_id);",
+                    "pm.test('NIHIL dibatalkan bila ada', function () { pm.expect(pm.response.json().data).to.have.property('nihil_dibatalkan'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta"
+                ]
+                },
+                "description": "bulan/tahun dihitung dari tanggal_akta. Jika bulan itu sudah ditandai NIHIL, NIHIL dibatalkan otomatis (nihil_dibatalkan: true).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_akta\": \"{{nomorAcak}}\",\n  \"tanggal_akta\": \"{{tanggalHariIni}}\",\n  \"sifat_akta\": \"Pendirian PT\",\n  \"nama_klien\": \"Klien Postman\",\n  \"ringkasan\": \"Pendirian PT Postman Jaya\",\n  \"id_buku_tamu\": {{idTamu}}\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Daftar akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta?bulan={{bulanIni}}&tahun={{tahunIni}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta"
+                ],
+                "query": [
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    }
+                ]
+                },
+                "description": "Filter: q, bulan, tahun, tahun_dari, tahun_sampai, dari, sampai, nihil, page, limit."
+            }
+            },
+            {
+            "name": "Detail akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta/{{idAkta}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta",
+                    "{{idAkta}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Ubah akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta/{{idAkta}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta",
+                    "{{idAkta}}"
+                ]
+                },
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"ringkasan\": \"Pendirian PT (revisi)\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Status periode",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('bulan ini punya data', function () { pm.expect(pm.response.json().data.jumlah_data).to.be.above(0); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta/periode?bulan={{bulanIni}}&tahun={{tahunIni}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta",
+                    "periode"
+                ],
+                "query": [
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    }
+                ]
+                },
+                "description": "Dipakai UI untuk menampilkan tombol NIHIL (bisa_nihil) dan status kunci (terkunci)."
+            }
+            },
+            {
+            "name": "Tandai NIHIL (protes, bulan lampau)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201 atau 409', function () { pm.expect([201, 409]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/protes/nihil",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "protes",
+                    "nihil"
+                ]
+                },
+                "description": "Hanya untuk bulan tanpa data dan bukan masa depan. 409 bila bulan itu sudah NIHIL/punya data/terverifikasi.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"bulan\": {{bulanNihil}},\n  \"tahun\": {{tahunNihil}}\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat wasiat",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/wasiat",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "wasiat"
+                ]
+                },
+                "description": "Mencatat data buku wasiat. bulan/tahun dihitung otomatis dari tanggal. Nomor harus unik per tahun (409 jika ganda). Periode yang sudah diverifikasi terkunci (409).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_akta\": \"W-{{nomorAcak}}\",\n  \"tanggal_akta\": \"{{tanggalHariIni}}\",\n  \"nama_pewaris_penghadap\": \"Pewaris Postman\",\n  \"nama_notaris\": \"Budi Santoso\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat surat-dibukukan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/surat-dibukukan",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "surat-dibukukan"
+                ]
+                },
+                "description": "Mencatat data buku surat-dibukukan. bulan/tahun dihitung otomatis dari tanggal. Nomor harus unik per tahun (409 jika ganda). Periode yang sudah diverifikasi terkunci (409).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_regist\": \"WA-{{nomorAcak}}\",\n  \"tanggal\": \"{{tanggalHariIni}}\",\n  \"para_pihak\": \"PT Postman\",\n  \"sifat\": \"Perjanjian\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat surat-disahkan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/surat-disahkan",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "surat-disahkan"
+                ]
+                },
+                "description": "Mencatat data buku surat-disahkan. bulan/tahun dihitung otomatis dari tanggal. Nomor harus unik per tahun (409 jika ganda). Periode yang sudah diverifikasi terkunci (409).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_regist\": \"LG-{{nomorAcak}}\",\n  \"tanggal\": \"{{tanggalHariIni}}\",\n  \"para_pihak\": \"Legalisasi Postman\",\n  \"sifat\": \"Surat kuasa\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat protes",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/protes",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "protes"
+                ]
+                },
+                "description": "Mencatat data buku protes. bulan/tahun dihitung otomatis dari tanggal. Nomor harus unik per tahun (409 jika ganda). Periode yang sudah diverifikasi terkunci (409).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_protes\": \"PR-{{nomorAcak}}\",\n  \"tanggal_protes\": \"{{tanggalHariIni}}\",\n  \"nama_debitur\": \"Debitur Postman\",\n  \"nama_kreditur\": \"Kreditur Postman\",\n  \"nominal\": \"2500000.75\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Catat copie-collationne",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/copie-collationne",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "copie-collationne"
+                ]
+                },
+                "description": "Mencatat data buku copie-collationne. bulan/tahun dihitung otomatis dari tanggal. Nomor harus unik per tahun (409 jika ganda). Periode yang sudah diverifikasi terkunci (409).",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"nomor_regist\": \"CC-{{nomorAcak}}\",\n  \"tanggal\": \"{{tanggalHariIni}}\",\n  \"judul_dokumen\": \"Sertifikat\",\n  \"nama_pemohon\": \"Pemohon Postman\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "8. Klapper",
+        "description": "Indeks nama A-Z, terisi otomatis dari buku. Hanya baca. Izin klapper_akta / klapper_legalisasi.",
+        "item": [
+            {
+            "name": "Klapper akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/klapper/akta?huruf=K",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "klapper",
+                    "akta"
+                ],
+                "query": [
+                    {
+                    "key": "huruf",
+                    "value": "K"
+                    }
+                ]
+                },
+                "description": "Filter: huruf (A-Z atau # untuk awalan angka/simbol), q, page, limit."
+            }
+            },
+            {
+            "name": "Hitungan per huruf",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('27 entri A-Z dan #', function () { pm.expect(pm.response.json().data.length).to.eql(27); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/klapper/akta/huruf",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "klapper",
+                    "akta",
+                    "huruf"
+                ]
+                },
+                "description": "Untuk menampilkan tab A-Z beserta jumlah."
+            }
+            },
+            {
+            "name": "Klapper legalisasi",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/klapper/legalisasi",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "klapper",
+                    "legalisasi"
+                ]
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "9. Akses Semua Buku & Pencarian",
+        "description": "Hanya menampilkan buku yang diizinkan untuk akun yang login.",
+        "item": [
+            {
+            "name": "Daftar semua buku",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('14 buku untuk Notaris', function () { pm.expect(pm.response.json().data.length).to.eql(14); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku"
+                ]
+                },
+                "description": "Notaris: 14 buku. Staf: sesuai izin. Memuat total data dan endpoint tiap buku."
+            }
+            },
+            {
+            "name": "Cari lintas buku",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku/cari?q=Postman",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku",
+                    "cari"
+                ],
+                "query": [
+                    {
+                    "key": "q",
+                    "value": "Postman"
+                    }
+                ]
+                },
+                "description": "Pencarian live di 11 buku sekaligus. Filter: jenis, bulan, tahun, tahun_dari, tahun_sampai, dari, sampai."
+            }
+            }
+        ]
+        },
+        {
+        "name": "10. Laporan (Notaris)",
+        "description": "Rekap, verifikasi bulanan, dan export. Periode terverifikasi terkunci.",
+        "item": [
+            {
+            "name": "Rekap bulanan",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('6 buku', function () { pm.expect(pm.response.json().data.buku.length).to.eql(6); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/rekap?bulan={{bulanIni}}&tahun={{tahunIni}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "rekap"
+                ],
+                "query": [
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    }
+                ]
+                },
+                "description": "kondisi tiap buku: ada_data, nihil, atau kosong (kosong = belum bisa diverifikasi)."
+            }
+            },
+            {
+            "name": "Export PDF",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('berkas PDF', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/export?jenis_buku=akta&bulan={{bulanIni}}&tahun={{tahunIni}}&format=pdf",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "export"
+                ],
+                "query": [
+                    {
+                    "key": "jenis_buku",
+                    "value": "akta"
+                    },
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    },
+                    {
+                    "key": "format",
+                    "value": "pdf"
+                    }
+                ]
+                },
+                "description": "Gunakan Send and Download. 404 bila tidak ada data (dan bukan NIHIL). Registrasi (pt, cv, ...) cukup tahun, bulan opsional."
+            }
+            },
+            {
+            "name": "Export Excel",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('berkas Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/export?jenis_buku=akta&bulan={{bulanIni}}&tahun={{tahunIni}}&format=xlsx",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "export"
+                ],
+                "query": [
+                    {
+                    "key": "jenis_buku",
+                    "value": "akta"
+                    },
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    },
+                    {
+                    "key": "format",
+                    "value": "xlsx"
+                    }
+                ]
+                }
+            }
+            },
+            {
+            "name": "Export JSON",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/export?jenis_buku=akta&bulan={{bulanIni}}&tahun={{tahunIni}}&format=json",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "export"
+                ],
+                "query": [
+                    {
+                    "key": "jenis_buku",
+                    "value": "akta"
+                    },
+                    {
+                    "key": "bulan",
+                    "value": "{{bulanIni}}"
+                    },
+                    {
+                    "key": "tahun",
+                    "value": "{{tahunIni}}"
+                    },
+                    {
+                    "key": "format",
+                    "value": "json"
+                    }
+                ]
+                },
+                "description": "Untuk frontend yang membuat dokumennya sendiri."
+            }
+            },
+            {
+            "name": "Verifikasi akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/verifikasi",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "verifikasi"
+                ]
+                },
+                "description": "jenis_buku bisa satu buku atau \"semua\". \"semua\" gagal (400) bila ada buku yang kosong dan belum NIHIL. Idempoten.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"jenis_buku\": \"akta\",\n  \"bulan\": {{bulanIni}},\n  \"tahun\": {{tahunIni}}\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Ubah akta saat terverifikasi (harus 409)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 409', function () { pm.expect([409]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta/{{idAkta}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta",
+                    "{{idAkta}}"
+                ]
+                },
+                "description": "Bukti penguncian: data periode terverifikasi tidak bisa diubah.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"ringkasan\": \"tidak boleh\"\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            },
+            {
+            "name": "Batalkan verifikasi akta",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                }
+                ],
+                "url": {
+                "raw": "{{baseUrl}}/laporan/batal-verifikasi",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "laporan",
+                    "batal-verifikasi"
+                ]
+                },
+                "description": "Hanya Notaris. Membuka kunci periode.",
+                "body": {
+                "mode": "raw",
+                "raw": "{\n  \"jenis_buku\": \"akta\",\n  \"bulan\": {{bulanIni}},\n  \"tahun\": {{tahunIni}}\n}",
+                "options": {
+                    "raw": {
+                    "language": "json"
+                    }
+                }
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "11. Audit Trail (Notaris)",
+        "description": "Riwayat aktivitas tidak dapat diubah atau dihapus.",
+        "item": [
+            {
+            "name": "Riwayat aktivitas",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/audit?limit=10&aksi=VERIFIKASI",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "audit"
+                ],
+                "query": [
+                    {
+                    "key": "limit",
+                    "value": "10"
+                    },
+                    {
+                    "key": "aksi",
+                    "value": "VERIFIKASI"
+                    }
+                ]
+                },
+                "description": "Filter: aksi (TAMBAH, UBAH, HAPUS, LOGIN, LOGIN_GAGAL, NIHIL, VERIFIKASI, BATAL_VERIFIKASI, EKSPOR, ...), tabel, id_profil, dari, sampai, page, limit."
+            }
+            }
+        ]
+        },
+        {
+        "name": "12. Dashboard",
+        "description": "Notaris: ringkasan penuh. Staf: ringkas. Polling aman: server membalas 304 bila tidak ada perubahan (ETag).",
+        "item": [
+            {
+            "name": "Dashboard",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                    "pm.test('ada ringkasan', function () { pm.expect(pm.response.json().data.peran).to.eql('Notaris'); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/dashboard",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "dashboard"
+                ]
+                }
+            }
+            }
+        ]
+        },
+        {
+        "name": "13. Pembersihan",
+        "description": "Menghapus data yang dibuat koleksi ini.",
+        "item": [
+            {
+            "name": "Hapus akta (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/reportorium/akta/{{idAkta}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "reportorium",
+                    "akta",
+                    "{{idAkta}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Hapus kunjungan (Notaris)",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/buku-tamu/{{idTamu}}",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "buku-tamu",
+                    "{{idTamu}}"
+                ]
+                }
+            }
+            },
+            {
+            "name": "Logout",
+            "event": [
+                {
+                "listen": "test",
+                "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                    "pm.test('Status 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                    ]
+                }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                "raw": "{{baseUrl}}/auth/logout",
+                "host": [
+                    "{{baseUrl}}"
+                ],
+                "path": [
+                    "auth",
+                    "logout"
+                ]
+                }
+            }
+            }
+        ]
+        }
+    ]
+}

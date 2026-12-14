@@ -2,6 +2,7 @@ import "server-only";
 import { COOKIE_NAME } from "@/lib/session";
 
 export { COOKIE_NAME };
+
 export const BACKEND_TIMEOUT_MS = 30_000;
 
 export const TOKEN_COOKIE_BASE = {
