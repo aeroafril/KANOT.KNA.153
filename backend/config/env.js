@@ -28,7 +28,7 @@ if (hilang.length > 0) {
     throw new Error(`Variabel .env belum diisi: ${hilang.join(', ')}${petunjuk}`);
 }
 
-const portDatabase = adaIsi(ambil('DB-PORT')) ? Number(ambil('DB-PORT')) : 5432;
+const portDatabase = adaIsi(ambil('DB_PORT')) ? Number(ambil('DB_PORT')) : 5432;
 if (!Number.isInteger(portDatabase) || portDatabase < 1 || portDatabase > 65535) {
     throw new Error('DB_PORT harus berupa angka port yang valid (contoh: 5432)');
 }
@@ -61,13 +61,13 @@ module.exports = {
         koneksi: adaIsi(urlDatabase)
         ? { connectionString: urlDatabase }
         : {
-            user: ambil('DB-USER'),
-            host: ambil('DB-HOST'),
-            database: ambil('DB-NAME'),
-            password: ambil('DB-PASSWORD'),
+            user: ambil('DB_USER'),
+            host: ambil('DB_HOST'),
+            database: ambil('DB_NAME'),
+            password: ambil('DB_PASSWORD'),
             port: portDatabase
             },
-        ssl: ambil('DB-SSL') === 'true'
+        ssl: ambil('DB_SSL') === 'true'
     },
     jwt: {
         secret: ambil('JWT_SECRET'),
