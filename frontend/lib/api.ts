@@ -41,7 +41,7 @@ async function bacaJson(response: Response) {
 
 function sesiBerakhir(status: number) {
   if (status === 401 && typeof window !== "undefined" && window.location.pathname !== "/") {
-    window.location.assign("/");
+    window.location.assign("/?sesi=berakhir");
   }
 }
 
@@ -94,6 +94,9 @@ export async function unduh(path: string, namaCadangan = "laporan") {
   const tautan = document.createElement("a");
   tautan.href = url;
   tautan.download = nama;
+  document.body.appendChild(tautan);
   tautan.click();
-  URL.revokeObjectURL(url);
+  tautan.remove();
+  // Jangan langsung dicabut: sebagian browser belum selesai membaca berkas.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
